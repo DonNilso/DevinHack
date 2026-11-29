@@ -222,6 +222,45 @@ test("the application PDF can be drafted from an order before it is sent", async
     bandhanFilename(order),
     "bandhan-packing-credit-PI/2026/014.pdf",
   );
+  const intake = bandhanDraft(
+    {
+      id: order.id,
+      currency: "USD",
+      amount: 61200,
+      buyer_name: lc.buyer_name,
+      extracted_fields: lc,
+    },
+    exp,
+    {
+      recommended_product: "pcfc",
+      options: [{ product: "pcfc", amount: 40000, currency: "USD" }],
+    },
+  );
+  assert.equal(intake?.values.currency_and_amount, "USD 40000");
+  assert.equal(
+    bandhanDraft({ ...order, extracted_fields: { ...lc, hs_code: "" } }, exp, {
+      recommended_product: "pcfc",
+      options: [],
+    })?.values.hs_code,
+    "",
+  );
+  assert.equal(intake?.values.goods_description, lc.goods);
+  assert.equal(intake?.values.port_of_loading, lc.port_loading);
+  assert.equal(intake?.values.expected_shipment_date, lc.shipment_date);
+  assert.equal(
+    bandhanDraft({ ...order, currency: "USD" }, exp, {
+      recommended_product: "packing_credit_inr",
+      options: [
+        {
+          product: "packing_credit_inr",
+          amount: 1000,
+          currency: "USD",
+          fx_inr: 80,
+        },
+      ],
+    })?.values.currency_and_amount,
+    "INR 80000",
+  );
   const pdf = await fillBandhan(draft!.values, true, date);
   assert.equal((await PDFDocument.load(pdf)).getPageCount(), 2);
 });
