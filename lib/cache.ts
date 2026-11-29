@@ -229,6 +229,35 @@ export const getInboxData = unstable_cache(
   cacheOptions,
 );
 
+export const getShellMeta = unstable_cache(
+  async () => {
+    const { client } = await demoAccount();
+    const [expRes, ordersRes, msgsRes] = await Promise.all([
+      client.from("exporters").select("trade_name,legal_name").maybeSingle(),
+      client.from("orders").select("id,status"),
+      client.from("messages").select("order_id,read_at,direction"),
+    ]);
+    const exp = checked(expRes);
+    const orders = checked(ordersRes) ?? [];
+    const msgs = checked(msgsRes) ?? [];
+    const ordersReadyCount = orders.filter((o) =>
+      ["uploaded", "recommended", "in_review", "returned"].includes(o.status),
+    ).length;
+    const unreadOrders = new Set(
+      msgs
+        .filter((m) => m.direction === "inbound" && !m.read_at)
+        .map((m) => m.order_id),
+    );
+    return {
+      tradeName: exp?.trade_name || exp?.legal_name || "Sundaram Knitwear",
+      ordersReadyCount,
+      inboxUnreadCount: unreadOrders.size,
+    };
+  },
+  ["workspace-shell-meta"],
+  cacheOptions,
+);
+
 export const getProfileData = unstable_cache(
   async () => {
     const { client } = await demoAccount();
@@ -236,15 +265,23 @@ export const getProfileData = unstable_cache(
       await client.from("exporters").select("*").maybeSingle(),
     );
     if (!exporter) return null;
-    const screenings =
-      checked(
-        await client
-          .from("screenings")
-          .select("*")
-          .eq("exporter_id", exporter.id)
-          .order("checked_at", { ascending: false }),
-      ) ?? [];
-    return { exporter, screenings };
+    const [screeningsRes, sourcesRes] = await Promise.all([
+      client
+        .from("screenings")
+        .select("*")
+        .eq("exporter_id", exporter.id)
+        .order("checked_at", { ascending: false }),
+      client
+        .from("data_sources")
+        .select("*")
+        .eq("exporter_id", exporter.id)
+        .order("created_at", { ascending: true }),
+    ]);
+    return {
+      exporter,
+      screenings: checked(screeningsRes) ?? [],
+      sources: checked(sourcesRes) ?? [],
+    };
   },
   ["workspace-profile"],
   cacheOptions,

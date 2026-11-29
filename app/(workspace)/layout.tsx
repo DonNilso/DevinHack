@@ -1,40 +1,36 @@
-import Link from "next/link";
+import "@/app/workspace.css";
 import { Rail } from "@/components/rail";
-import { session } from "@/lib/db";
+import { TopBar } from "@/components/top-bar";
 import { DemoAccess } from "@/components/action";
+import { session } from "@/lib/db";
+import { getShellMeta } from "@/lib/cache";
 import { demoWritesEnabled } from "@/lib/demo-policy";
+
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
+
 export default async function Layout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const { role, user } = await session();
+  await session();
+  const meta = await getShellMeta();
+  const initials = "RS";
+
   return (
-    <>
-      <Rail role={role} />
-      <div className="workspace">
-        <header className="top">
-          <strong>
-            Tradepassport <span>/ {role} workspace</span>
-          </strong>
-          <div className="between">
-            <Link className="text-link" href="/login">
-              Demo control
-            </Link>
-            <span>{user.email}</span>
-          </div>
-        </header>
-        <main className="content">
-          <p className="footnote" style={{ margin: "0 0 20px" }}>
-            {demoWritesEnabled()
-              ? "Shared demo · Changes affect the Sundaram workspace."
-              : "Read-only demo · Explore Sundaram’s orders, inbox and profile."}
-          </p>
+    <div className="tp-app">
+      <Rail
+        ordersBadge={meta.ordersReadyCount}
+        inboxBadge={meta.inboxUnreadCount}
+        initials={initials}
+      />
+      <div className="tp-main">
+        <TopBar tradeName={meta.tradeName} />
+        <div className="tp-view">
           <DemoAccess readOnly={!demoWritesEnabled()}>{children}</DemoAccess>
-        </main>
+        </div>
       </div>
-    </>
+    </div>
   );
 }
