@@ -108,7 +108,11 @@ export function SourcesStep({
     requiredConsent =
       consents.account_aggregator && consents.gst && consents.accounting,
     allConsents = consentItems.every((c) => consents[c.key]),
-    connected = sourceKinds.filter((k) => sources[k].status === "connected"),
+    connected = sourceKinds.filter(
+      (k) =>
+        sources[k].status === "connected" ||
+        (k === "account_aggregator" && Boolean(uploads.bank_statement)),
+    ),
     busy = sourceKinds.some((k) => sources[k].status === "connecting"),
     left = sourceKinds.length - connected.length;
 

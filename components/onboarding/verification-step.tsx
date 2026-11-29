@@ -90,7 +90,11 @@ export function VerificationStep({
     [pending, start] = useTransition(),
     text = formatOwners(owners),
     total = ownershipTotal(owners),
-    connected = sourceKinds.filter((k) => sources[k].status === "connected"),
+    connected = sourceKinds.filter(
+      (k) =>
+        sources[k].status === "connected" ||
+        (k === "account_aggregator" && Boolean(uploads.bank_statement)),
+    ),
     checks = Object.values(identityChecks(reference(exporter), saved.identity)),
     sanctions = exporter?.sanctions_status,
     matched =

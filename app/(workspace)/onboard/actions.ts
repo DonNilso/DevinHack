@@ -84,15 +84,43 @@ async function checks(data: FormData, done: string): Promise<Result> {
       .min(1, "Enter beneficial owners.")
       .max(1000)
       .parse(data.get("owners") ?? exp.score_explanation?.owners);
-    const summaries = await Promise.all(
-      Object.values(connectors).map((c) => c.read(exp.id)),
+    const service = admin();
+    const rawSummaries = await Promise.all(
+      Object.entries(connectors).map(async ([kind, c]) => {
+        const found = await c.read(exp.id);
+        if (found?.summary && Object.keys(found.summary).length) return found;
+        if (kind === "account_aggregator") {
+          const bankDoc = checked(
+            await service
+              .from("documents")
+              .select("id,storage_path")
+              .eq("exporter_id", exp.id)
+              .eq("kind", "bank_statement")
+              .order("created_at", { ascending: false })
+              .limit(1)
+              .maybeSingle(),
+          );
+          if (bankDoc) {
+            return {
+              kind,
+              provider: "bank_statement_pdf",
+              summary: {
+                source: "uploaded_bank_statement",
+                document_id: bankDoc.id,
+                storage_path: bankDoc.storage_path,
+              },
+            };
+          }
+        }
+        return found;
+      }),
     );
-    if (summaries.some((s) => !s?.summary || !Object.keys(s.summary).length))
+    if (rawSummaries.some((s) => !s?.summary || !Object.keys(s.summary).length))
       throw new Error(
         "All three source summaries are required before scoring.",
       );
+    const summaries = rawSummaries;
     const result = await screen(exp.legal_name);
-    const service = admin();
     checked(
       await service.from("screenings").insert({
         exporter_id: exp.id,
