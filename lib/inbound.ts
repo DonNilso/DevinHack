@@ -193,14 +193,16 @@ export async function exporterReply(payload: unknown) {
   const inboundId = stableId("inbound-imessage", m.id);
   const replyId = stableId("outbound-imessage-reply", m.id);
 
-  const alreadyReplied = checked(
-    await service
+  const [alreadyRepliedRes, priorInboundRes] = await Promise.all([
+    service.from("messages").select("id").eq("id", replyId).maybeSingle(),
+    service
       .from("messages")
-      .select("id")
-      .eq("id", replyId)
+      .select("id,order_id,parsed")
+      .eq("id", inboundId)
       .maybeSingle(),
-  );
-  if (alreadyReplied) return "Already processed";
+  ]);
+  if (checked(alreadyRepliedRes)) return "Already processed";
+  const priorInbound = checked(priorInboundRes);
 
   let query = service
     .from("messages")
@@ -216,59 +218,81 @@ export async function exporterReply(payload: unknown) {
   const ref = m.content?.match(/TP:([0-9a-f-]{36})/i)?.[1];
   if (ref) query = query.contains("parsed", { application_id: ref });
   const ids = [
-    ...new Set((checked(await query) ?? []).map((v) => v.order_id)),
+    ...new Set(
+      (checked(await query) ?? [])
+        .filter((v) => !v.parsed?.general_chat)
+        .map((v) => v.order_id),
+    ),
   ];
   const linkedOrderId = ids.length === 1 ? ids[0] : null;
 
-  const assistant = await runImessageAssistant(
-    {
-      message: m.content ?? "[Media message]",
-      conversationId: m.conversation_id,
-      remoteNumber: m.remote_number,
-      inboundExternalId: m.id,
-      linkedOrderId,
-    },
-    { invalidateCache: invalidateWorkspaceCache },
-  );
+  let replyText: string;
+  let editsMade: string[];
+  let targetOrderId: string | null;
+  let isGeneralChat: boolean;
 
-  const sent = await sendImessage(
-    m.remote_number,
-    assistant.reply,
-    `reply-${m.id}`,
-  );
-
-  let targetOrderId = assistant.touchedOrderId ?? linkedOrderId;
-  if (!targetOrderId) {
-    const latestOrder = checked(
-      await service
-        .from("orders")
-        .select("id")
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle(),
+  if (typeof priorInbound?.parsed?.reply_text === "string") {
+    replyText = priorInbound.parsed.reply_text;
+    editsMade = Array.isArray(priorInbound.parsed.edits_made)
+      ? priorInbound.parsed.edits_made
+      : [];
+    targetOrderId = priorInbound.order_id ?? linkedOrderId;
+    isGeneralChat = Boolean(priorInbound.parsed.general_chat);
+  } else {
+    const assistant = await runImessageAssistant(
+      {
+        message: m.content ?? "[Media message]",
+        conversationId: m.conversation_id,
+        remoteNumber: m.remote_number,
+        inboundExternalId: m.id,
+        linkedOrderId,
+      },
+      { invalidateCache: invalidateWorkspaceCache },
     );
-    targetOrderId = latestOrder?.id ?? null;
+    replyText = assistant.reply;
+    editsMade = assistant.editsMade;
+    isGeneralChat = !assistant.touchedOrderId && !linkedOrderId;
+    targetOrderId = assistant.touchedOrderId ?? linkedOrderId;
+    if (!targetOrderId) {
+      const latestOrder = checked(
+        await service
+          .from("orders")
+          .select("id")
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+      );
+      targetOrderId = latestOrder?.id ?? null;
+    }
+
+    if (targetOrderId) {
+      checked(
+        await service.from("messages").upsert(
+          {
+            id: inboundId,
+            order_id: targetOrderId,
+            channel: "imessage",
+            direction: "inbound",
+            sender_type: "exporter",
+            body: m.content ?? "[Media message]",
+            external_id: m.id,
+            parsed: {
+              conversation_id: m.conversation_id,
+              sender: m.remote_number,
+              general_chat: isGeneralChat,
+              reply_text: replyText,
+              edits_made: editsMade,
+            },
+          },
+          { onConflict: "id" },
+        ),
+      );
+    }
   }
 
+  const sent = await sendImessage(m.remote_number, replyText, `reply-${m.id}`);
+
   if (targetOrderId) {
-    checked(
-      await service.from("messages").upsert(
-        {
-          id: inboundId,
-          order_id: targetOrderId,
-          channel: "imessage",
-          direction: "inbound",
-          sender_type: "exporter",
-          body: m.content ?? "[Media message]",
-          external_id: m.id,
-          parsed: {
-            conversation_id: m.conversation_id,
-            sender: m.remote_number,
-          },
-        },
-        { onConflict: "id", ignoreDuplicates: true },
-      ),
-    );
     checked(
       await service.from("messages").upsert(
         {
@@ -284,7 +308,8 @@ export async function exporterReply(payload: unknown) {
             conversation_id: sent.conversation_id,
             recipient: sent.phone,
             in_reply_to: m.id,
-            edits_made: assistant.editsMade,
+            general_chat: isGeneralChat,
+            edits_made: editsMade,
           },
         },
         { onConflict: "id", ignoreDuplicates: true },
