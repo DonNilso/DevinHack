@@ -237,6 +237,13 @@ test("the application PDF can be drafted from an order before it is sent", async
     },
   );
   assert.equal(intake?.values.currency_and_amount, "USD 40000");
+  assert.equal(
+    bandhanDraft({ ...order, extracted_fields: { ...lc, hs_code: "" } }, exp, {
+      recommended_product: "pcfc",
+      options: [],
+    })?.values.hs_code,
+    "",
+  );
   assert.equal(intake?.values.goods_description, lc.goods);
   assert.equal(intake?.values.port_of_loading, lc.port_loading);
   assert.equal(intake?.values.expected_shipment_date, lc.shipment_date);

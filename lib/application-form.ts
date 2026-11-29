@@ -35,7 +35,7 @@ export function bandhanDraft(o: Row, exp: Row, rec: Row | null | undefined) {
     ),
     invoice_value_incoterms: `${o.currency ?? "USD"} ${o.amount ?? 0} / ${pick(o.incoterms, lc.incoterms, "CIF")}`,
     goods_description: pick(o.goods_description, lc.goods, "Export goods"),
-    hs_code: pick(lc.hs_code, "6109.10.00"),
+    hs_code: String(lc.hs_code ?? "6109.10.00").trim(),
     port_of_loading: pick(
       o.port_of_loading,
       lc.port_loading,
