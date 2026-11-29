@@ -38,7 +38,20 @@ const ORDER_STATUSES = [
 /** IEC of the seeded exporter that the web demo signs in as. */
 export const DEMO_EXPORTER_IEC = "AAKCS4821R";
 
-const SYSTEM_PROMPT = `You are Tradepassport's assistant, chatting with an Indian exporter over iMessage. Be warm, friendly and human, like a helpful colleague texting back.
+export type AssistantSurface = "imessage" | "web";
+
+function systemPrompt(surface: AssistantSurface, readOnly: boolean) {
+  const where =
+    surface === "web"
+      ? "in the chat window of the Tradepassport web app"
+      : "over iMessage";
+  const edits = readOnly
+    ? "\n- Editing is switched off in this shared demo. If asked to change something, say so in one friendly line and offer to look it up instead."
+    : "";
+  return SYSTEM_PROMPT.replace("{where}", where) + edits;
+}
+
+const SYSTEM_PROMPT = `You are Tradepassport's assistant, chatting with an Indian exporter {where}. Be warm, friendly and human, like a helpful colleague texting back.
 
 How to reply:
 - Keep it short. Most replies are one to three sentences. Answer exactly what was asked and stop. Don't add summaries, recaps or extra facts nobody asked for.
@@ -64,6 +77,7 @@ type ToolHandlerContext = {
   touchedOrderIds: Set<string>;
   editsMade: string[];
   sawUntrustedCorrespondence?: boolean;
+  readOnly?: boolean;
   invalidateCache?: () => void;
 };
 
@@ -295,6 +309,9 @@ export async function executeAgentTool(
   rawInput: unknown,
   ctx: ToolHandlerContext,
 ): Promise<unknown> {
+  if (ctx.readOnly && WRITE_TOOL_NAMES.has(name)) {
+    return { error: "Editing is switched off in this shared demo." };
+  }
   if (ctx.sawUntrustedCorrespondence && WRITE_TOOL_NAMES.has(name)) {
     return {
       error:
@@ -1040,7 +1057,7 @@ async function ownerProfile(
   );
 }
 
-type HistoryTurn = { role: "user" | "assistant"; content: string };
+export type HistoryTurn = { role: "user" | "assistant"; content: string };
 
 async function loadConversationHistory(
   service: ReturnType<typeof admin>,
@@ -1092,20 +1109,32 @@ export async function runImessageAssistant(
     remoteNumber: string;
     inboundExternalId?: string;
     linkedOrderId?: string | null;
+    /** Where the chat happens; changes only the wording of the prompt. */
+    surface?: AssistantSurface;
+    /** Signed-in exporter (web chat). Skips phone-based resolution. */
+    exporter?: Record<string, any> | null;
+    /** Prior turns supplied by the caller (web chat). Skips the DB lookup. */
+    history?: HistoryTurn[];
   },
   deps?: {
     anthropic?: Pick<Anthropic, "messages">;
     service?: ReturnType<typeof admin>;
     invalidateCache?: () => void;
     maxSteps?: number;
+    /** Offer only read tools, e.g. on the shared read-only demo. */
+    readOnly?: boolean;
   },
 ): Promise<ImessageAssistantResult> {
   const service = deps?.service ?? admin();
-  const exporter = await resolveExporterForImessage(
-    service,
-    params.remoteNumber,
-    params.linkedOrderId,
-  );
+  const readOnly = deps?.readOnly ?? false;
+  const exporter =
+    params.exporter !== undefined
+      ? params.exporter
+      : await resolveExporterForImessage(
+          service,
+          params.remoteNumber,
+          params.linkedOrderId,
+        );
   const ai =
     deps?.anthropic ??
     new Anthropic({
@@ -1114,11 +1143,13 @@ export async function runImessageAssistant(
       maxRetries: 2,
     });
 
-  const history = await loadConversationHistory(
-    service,
-    params.conversationId,
-    params.inboundExternalId,
-  );
+  const history =
+    params.history ??
+    (await loadConversationHistory(
+      service,
+      params.conversationId,
+      params.inboundExternalId,
+    ));
   const contextHint = params.linkedOrderId
     ? `[Context: this iMessage is in a thread linked to order_id=${params.linkedOrderId}]\n`
     : "";
@@ -1150,6 +1181,7 @@ export async function runImessageAssistant(
           params.linkedOrderId ? [params.linkedOrderId] : [],
         ),
         editsMade: [],
+        readOnly,
         invalidateCache: deps?.invalidateCache,
       }
     : null;
@@ -1164,9 +1196,9 @@ export async function runImessageAssistant(
     const response = await ai.messages.create({
       model: "claude-sonnet-5-5",
       max_tokens: 1024,
-      system: SYSTEM_PROMPT,
+      system: systemPrompt(params.surface ?? "imessage", readOnly),
       tools: ctx
-        ? ctx.sawUntrustedCorrespondence
+        ? readOnly || ctx.sawUntrustedCorrespondence
           ? readOnlyTools
           : AGENT_TOOLS
         : undefined,

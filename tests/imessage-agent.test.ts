@@ -663,3 +663,93 @@ test("every agent tool only touches columns that exist in the live schema", asyn
   const overview: any = await executeAgentTool("get_workspace_overview", {}, ctx as any);
   assert.equal(overview.exporter.phone, "+14155550199");
 });
+
+test("web chat: read-only mode offers only read tools, refuses writes, and uses supplied history and exporter", async () => {
+  const exporter = {
+    id: "exp-1",
+    owner_id: "user-1",
+    legal_name: "Sundaram Knitwear Pvt Ltd",
+  };
+  // No profiles, no messages: the run must not need phone or history lookups.
+  const service = makeFakeSupabase({ exporters: [exporter], orders: [] });
+  const requests: any[] = [];
+  let turn = 0;
+  const anthropic = {
+    messages: {
+      async create(req: any) {
+        requests.push(structuredClone(req));
+        turn++;
+        if (turn === 1) {
+          return {
+            stop_reason: "tool_use",
+            content: [
+              {
+                type: "tool_use",
+                id: "t1",
+                name: "update_exporter_profile",
+                input: { city: "Mumbai" },
+              },
+            ],
+          };
+        }
+        return {
+          stop_reason: "end_turn",
+          content: [{ type: "text", text: "Editing is off in this demo." }],
+        };
+      },
+    },
+  } as any;
+
+  const result = await runImessageAssistant(
+    {
+      message: "Change my city to Mumbai",
+      conversationId: "web-exp-1",
+      remoteNumber: "",
+      surface: "web",
+      exporter,
+      history: [
+        { role: "user", content: "hi" },
+        { role: "assistant", content: "Hi! How can I help?" },
+      ],
+    },
+    { anthropic, service, readOnly: true },
+  );
+
+  const first = requests[0];
+  const toolNames = first.tools.map((t: any) => t.name);
+  assert.ok(toolNames.includes("get_order_details"));
+  assert.ok(!toolNames.includes("update_exporter_profile"));
+  assert.match(first.system, /web app/);
+  assert.match(first.system, /Editing is switched off/);
+  assert.equal(first.messages.length, 3);
+  assert.equal(first.messages[0].content, "hi");
+  const toolResult = requests[1].messages.at(-1).content[0];
+  assert.match(toolResult.content, /switched off/);
+  assert.equal((exporter as any).city, undefined);
+  assert.deepEqual(result.editsMade, []);
+  assert.equal(result.exporterId, "exp-1");
+});
+
+test("iMessage prompt keeps its wording and full tool set by default", async () => {
+  const service = makeFakeSupabase({
+    exporters: [{ id: "exp-1", owner_id: "user-1", legal_name: "S" }],
+    profiles: [{ id: "user-1", role: "exporter", phone: "+14155550100" }],
+    orders: [],
+  });
+  let req: any;
+  const anthropic = {
+    messages: {
+      async create(r: any) {
+        req = r;
+        return { stop_reason: "end_turn", content: [{ type: "text", text: "Hi!" }] };
+      },
+    },
+  } as any;
+  await runImessageAssistant(
+    { message: "hey", conversationId: "c", remoteNumber: "+14155550100" },
+    { anthropic, service },
+  );
+  assert.match(req.system, /over iMessage/);
+  assert.doesNotMatch(req.system, /switched off/);
+  assert.ok(req.tools.some((t: any) => t.name === "update_exporter_profile"));
+});
