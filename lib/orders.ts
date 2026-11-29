@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { db, checked, myExporter } from "./db";
+import { invalidateWorkspaceCache } from "./cache";
 export async function ownedOrder(id: unknown) {
   const exp = await myExporter();
   if (!exp) throw new Error("Complete onboarding first.");
@@ -41,4 +42,5 @@ export async function event(
       payload,
     }),
   );
+  invalidateWorkspaceCache();
 }

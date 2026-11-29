@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Action } from "@/components/action";
-import { session, checked, myExporter } from "@/lib/db";
+import { session } from "@/lib/db";
+import { getOrderDossierData } from "@/lib/cache";
 import { displayOrder } from "@/lib/orders";
 import { screenParties } from "../new/actions";
 import { label } from "@/lib/utils";
@@ -11,53 +12,11 @@ export default async function Order({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const [{ id }, { client, role }] = await Promise.all([params, session()]);
-  const [
-    orderRes,
-    screeningsRes,
-    recRes,
-    docsRes,
-    eventsRes,
-    appsRes,
-    exp,
-  ] = await Promise.all([
-    client.from("orders").select("*").eq("id", id).maybeSingle(),
-    client
-      .from("screenings")
-      .select("*")
-      .eq("order_id", id)
-      .order("checked_at", { ascending: false }),
-    client
-      .from("recommendations")
-      .select("*")
-      .eq("order_id", id)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-    client
-      .from("documents")
-      .select("*")
-      .eq("order_id", id)
-      .order("created_at", { ascending: false }),
-    client
-      .from("order_events")
-      .select("*")
-      .eq("order_id", id)
-      .order("created_at", { ascending: false }),
-    client
-      .from("applications")
-      .select("*")
-      .eq("order_id", id)
-      .order("created_at", { ascending: false }),
-    role === "exporter" ? myExporter() : null,
-  ]);
-  const o = checked(orderRes);
-  if (!o) notFound();
-  const screenings = checked(screeningsRes) ?? [],
-    recommendation = checked(recRes),
-    docs = checked(docsRes) ?? [],
-    events = checked(eventsRes) ?? [],
-    apps = checked(appsRes) ?? [];
+  const [{ id }, { role }] = await Promise.all([params, session()]);
+  const data = await getOrderDossierData(id, role);
+  if (!data) notFound();
+  const { order: o, screenings, recommendation, docs, events, apps, exp } =
+    data;
   return (
     <>
       <p className="eyebrow">ORDER DOSSIER</p>

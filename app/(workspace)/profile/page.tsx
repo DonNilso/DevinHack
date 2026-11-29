@@ -1,21 +1,15 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Action } from "@/components/action";
-import { myExporter, db, checked } from "@/lib/db";
+import { requireRole } from "@/lib/db";
+import { getProfileData } from "@/lib/cache";
 import { cash, label } from "@/lib/utils";
 import { runChecks } from "../onboard/actions";
 export default async function Profile() {
-  const e = await myExporter();
-  if (!e) redirect("/onboard");
-  const screenings = checked(
-    await (
-      await db()
-    )
-      .from("screenings")
-      .select("*")
-      .eq("exporter_id", e.id)
-      .order("checked_at", { ascending: false }),
-  );
+  await requireRole("exporter");
+  const data = await getProfileData();
+  if (!data) redirect("/onboard");
+  const { exporter: e, screenings } = data;
   return (
     <>
       <p className="eyebrow">EXPORTER PASSPORT</p>

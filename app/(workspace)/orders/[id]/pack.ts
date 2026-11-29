@@ -15,6 +15,7 @@ import {
 import { lcSchema } from "@/lib/lc";
 import type { Result } from "@/components/action";
 import { requireDemoWrites } from "@/lib/demo-policy";
+import { invalidateWorkspaceCache } from "@/lib/cache";
 export async function prepare(_: Result, f: FormData): Promise<Result> {
   try {
     requireDemoWrites();
@@ -303,10 +304,12 @@ export async function deliver(_: Result, f: FormData): Promise<Result> {
           `Your application for LC ${o.lc_number ?? o.id} was sent to ${bank.name}. Reference TP:${app.id}`,
         );
       } catch (e) {
+        invalidateWorkspaceCache();
         return {
           error: `Bank email sent. Exporter notification pending: ${e instanceof Error ? e.message : "Inkbox failed"}`,
         };
       }
+      invalidateWorkspaceCache();
     }
     redirect(`/orders/${o.id}`);
   } catch (e) {

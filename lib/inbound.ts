@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { evaluate } from "./ai";
+import { invalidateWorkspaceCache } from "./cache";
 import { admin, checked } from "./db";
 import { stableId } from "./ids";
 import { bankRecipient } from "./delivery";
@@ -163,6 +164,7 @@ export async function bankReply(email: unknown) {
       })
       .eq("id", id),
   );
+  invalidateWorkspaceCache();
   return complete ? "Quote recorded" : "Reply recorded";
 }
 export async function exporterReply(payload: unknown) {
@@ -228,5 +230,6 @@ export async function exporterReply(payload: unknown) {
       payload: { action: "exporter_imessage", message_id: id },
     }),
   );
+  invalidateWorkspaceCache();
   return "Reply recorded";
 }

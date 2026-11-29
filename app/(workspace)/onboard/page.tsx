@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Action } from "@/components/action";
 import { IdentityForm } from "@/components/identity-form";
-import { myExporter } from "@/lib/db";
+import { requireRole } from "@/lib/db";
+import { getExporterProfile } from "@/lib/cache";
 import { identityFields } from "@/lib/identity";
 import { sourceNames } from "@/lib/sources";
 import { connect, runChecks } from "./actions";
@@ -10,10 +11,12 @@ export default async function Onboard({
 }: {
   searchParams: Promise<{ step?: string }>;
 }) {
-  const exp = await myExporter(),
-    step = exp
-      ? Math.min(3, Math.max(1, Number((await searchParams).step) || 1))
-      : 1;
+  await requireRole("exporter");
+  const [exp, { step: stepParam }] = await Promise.all([
+      getExporterProfile(),
+      searchParams,
+    ]),
+    step = exp ? Math.min(3, Math.max(1, Number(stepParam) || 1)) : 1;
   return (
     <>
       <p className="eyebrow">EXPORTER PASSPORT &nbsp; / &nbsp; 0{step} OF 03</p>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
-import { checked, myExporter, session } from "@/lib/db";
+import { session } from "@/lib/db";
+import { getDashboardData } from "@/lib/cache";
 import { displayOrder } from "@/lib/orders";
 import { cash } from "@/lib/utils";
 import { cashWindow, daysInStatus } from "@/lib/tracker";
@@ -10,61 +11,12 @@ export default async function Dashboard({
 }: {
   searchParams: Promise<{ view?: string; q?: string }>;
 }) {
-  const [{ role, client, bankId }, { view, q }] = await Promise.all([
+  const [{ role, bankId }, { view, q }] = await Promise.all([
     session(),
     searchParams,
   ]);
-  let appQuery = client.from("applications").select("*");
-  if (role === "bank") appQuery = appQuery.eq("bank_id", bankId);
-  const [appResult, exp, banksResult, initialOrdersResult] = await Promise.all([
-    appQuery,
-    role === "exporter" ? myExporter() : null,
-    client.from("banks").select("id,name"),
-    role !== "bank"
-      ? client
-          .from("orders")
-          .select("*")
-          .order("created_at", { ascending: false })
-      : null,
-  ]);
-  const apps = checked(appResult) ?? [],
-    banks = checked(banksResult) ?? [];
-  const orders =
-    role === "bank"
-      ? apps.length
-        ? (checked(
-            await client
-              .from("orders")
-              .select("*")
-              .in(
-                "id",
-                apps.map((a) => a.order_id),
-              )
-              .order("created_at", { ascending: false }),
-          ) ?? [])
-        : []
-      : (checked(initialOrdersResult!) ?? []);
-  const ids = orders.map((o) => o.id);
-  const [events, recs, quotes] = await Promise.all([
-    ids.length
-      ? client.from("order_events").select("*").in("order_id", ids)
-      : Promise.resolve({ data: [], error: null }),
-    ids.length
-      ? client
-          .from("recommendations")
-          .select("order_id,recommended_product")
-          .in("order_id", ids)
-      : Promise.resolve({ data: [], error: null }),
-    apps.length
-      ? client
-          .from("quotes")
-          .select("*")
-          .in(
-            "application_id",
-            apps.map((a) => a.id),
-          )
-      : Promise.resolve({ data: [], error: null }),
-  ]).then((r) => r.map((v) => checked(v) ?? []));
+  const { apps, exp, banks, orders, events, recs, quotes } =
+    await getDashboardData(role, bankId);
   const now = new Date(),
     todayStart = Date.parse(now.toISOString().slice(0, 10)),
     cashItems = cashWindow(orders, apps, quotes, events, now);
