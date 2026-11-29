@@ -8,9 +8,10 @@ export default async function Orders() {
   const rows = await getOrdersListData(role, bankId);
   if (role === "bank") {
     return (
-      <>
-        <p className="eyebrow">BANK WORKSPACE</p>
-        <h1>Applications</h1>
+      <div className="tp-body">
+        <div className="tp-titlerow">
+          <h1>Applications</h1>
+        </div>
         {rows.map((a) => (
           <div className="card" key={a.id}>
             <Link href={`/orders/${a.order_id}`}>
@@ -19,13 +20,12 @@ export default async function Orders() {
           </div>
         ))}
         {!rows.length && <p>No applications received.</p>}
-      </>
+      </div>
     );
   }
   return (
-    <>
-      <p className="eyebrow">APPLICATION REGISTER</p>
-      <div className="between">
+    <div className="tp-body">
+      <div className="tp-titlerow">
         <h1>Orders</h1>
         {role === "exporter" && (
           <Link className="button" href="/orders/new">
@@ -41,6 +41,6 @@ export default async function Orders() {
         </Link>
       ))}
       {!rows.length && <p>No orders yet.</p>}
-    </>
+    </div>
   );
 }

@@ -4,9 +4,10 @@ import { Button } from "@/components/ui/button";
 export default async function Settings() {
   const { role, user } = await session();
   return (
-    <>
-      <p className="eyebrow">WORKSPACE</p>
-      <h1>Settings</h1>
+    <div className="tp-body">
+      <div className="tp-titlerow">
+        <h1>Settings</h1>
+      </div>
       <section className="card stack">
         <h2>Account</h2>
         <p>
@@ -16,6 +17,6 @@ export default async function Settings() {
           <Button secondary>Exit demo</Button>
         </form>
       </section>
-    </>
+    </div>
   );
 }
