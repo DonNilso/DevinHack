@@ -16,7 +16,7 @@ export async function enterDemo(): Promise<Result> {
   } catch {
     return {
       error:
-        "The demo exporter could not be opened. Ask the workspace owner to check the demo credentials and exporter role.",
+        "The demo exporter could not be opened. Ask the workspace owner to check the Supabase keys and seeded Sundaram exporter.",
     };
   }
   redirect("/");

@@ -1,17 +1,11 @@
 import "server-only";
-import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { env, demoConfigured } from "./config";
+import { demoConfigured } from "./config";
 import { demoAccount, DEMO_ENTRY_COOKIE } from "./demo-account";
 export const db = cache(async () => (await session()).client);
-export const admin = () =>
-  createClient(
-    env("NEXT_PUBLIC_SUPABASE_URL"),
-    env("SUPABASE_SERVICE_ROLE_KEY"),
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
+export { admin } from "./supabase";
 export function checked<T>(r: {
   data: T;
   error: { message: string } | null;

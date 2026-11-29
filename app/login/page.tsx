@@ -68,7 +68,7 @@ export default function Login() {
           {!ready && (
             <p className="alert">
               Demo not connected yet. The workspace owner needs to configure the
-              Supabase connection and demo account password.
+              Supabase URL and API keys.
             </p>
           )}
         </section>

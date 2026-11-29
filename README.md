@@ -6,15 +6,14 @@ An application tracker for Indian SME exporters, not a lender. Supabase is the s
 
 Import **DonNilso/DevinHack**, branch **main**, root **/**, preset **Next.js**, Node **24.x**, install `npm ci`, build `npm run build`. Provision settings below before exercising the authenticated demo. No Vercel deployment or external delivery is performed by installation or build.
 
-For local development copy `.env.example` to `.env.local`, run `npm ci` and `npm run dev`. Checks: `npm test`, `npm run build`, `npm run typecheck`. Visitors click **Enter demo** to explore the same seeded Sundaram exporter. There is no account picker, signup, visitor password, or magic link. Without the connection settings, entry is disabled rather than showing fake data.
+For local development copy `.env.example` to `.env.local`, run `npm ci` and `npm run dev`. Checks: `npm test`, `npm run build`, `npm run typecheck`. Visitors click **Enter demo** to explore the same seeded Sundaram exporter. No signup, password, or email is needed. In **Vercel → Project Settings → Environment Variables**, set the three Supabase variables below for Production (and Preview if desired) and redeploy. Without them, entry is disabled rather than showing fake data.
 
 | Environment variable | Purpose |
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | `https://nyuqkmqgtpcllrvvelsw.supabase.co` |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Existing project's browser-safe anon key |
-| `DEMO_PASSWORD` | Server-only password of `sundaram@demo.tradepassport.dev`. Together with the Supabase URL and anon key, this is sufficient for read-only entry. |
+| `SUPABASE_SERVICE_ROLE_KEY` | **Server-only.** Opens the fixed seed's passwordless Auth session; also used for agent, delivery, and webhook writes. Never use a `NEXT_PUBLIC_` prefix for this key. |
 | `DEMO_ALLOW_WRITES` | Unset by default: visitor actions cannot change records or call paid providers. Set to exactly `true` only on a private, access-controlled demo deployment with the relevant integrations configured. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server-only agent, delivery, and webhook writes |
 | `ANTHROPIC_API_KEY` | Must have access to `claude-sonnet-5-5`; no model fallback |
 | `OPENSANCTIONS_API_KEY` | Organization screening on `/match/default` |
 | `RESEND_API_KEY`, `RESEND_FROM` | Receiving/sending permission, verified sender |
@@ -24,7 +23,7 @@ For local development copy `.env.example` to `.env.local`, run `npm ci` and `npm
 | `INKBOX_API_KEY` | iMessage-enabled **identity-scoped** key; dedicated line or opted-in recipient |
 | `INKBOX_WEBHOOK_SECRET` | Signing key for that identity |
 
-No Supabase redirect URL or email provider is needed for demo entry. The server uses password authentication for the fixed exporter and keeps its Supabase tokens in server memory. The browser receives only a demo-entry marker, not a credential. Exit demo clears that visitor's marker without signing everyone else out. If the project is dedicated to this demo, disable new-user signups in Supabase Auth settings as well; this app does not modify project settings. Do not use production data: everyone with demo access can see this account's records and private files. Signed provider webhooks are independent of the visitor write switch.
+No Supabase redirect URL or mail delivery is needed for entry. The server checks that the seeded exporter (IEC `AAKCS4821R`) belongs to the existing confirmed Auth user `sundaram@demo.tradepassport.dev`, then generates and exchanges a one-time token entirely server-side. Workspace reads use the resulting exporter session under row-level security, not the service role. The browser receives only a demo-entry marker. Exit demo clears that visitor's marker without signing everyone else out. If the project is dedicated to this demo, disable new-user signups in Supabase Auth settings as well; this app does not modify project settings. Do not use production data: everyone with demo access can see this account's records and private files. Signed provider webhooks are independent of the visitor write switch.
 
 ### Webhook registrations
 

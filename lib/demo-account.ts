@@ -1,35 +1,58 @@
 import "server-only";
-import { createClient } from "@supabase/supabase-js";
 import { cache } from "react";
-import { env } from "./config";
+import { admin, publicClient } from "./supabase";
 
 export const DEMO_ENTRY_COOKIE = "tradepassport-demo";
 const email = "sundaram@demo.tradepassport.dev";
 
 async function openAccount() {
-  const client = createClient(
-    env("NEXT_PUBLIC_SUPABASE_URL"),
-    env("NEXT_PUBLIC_SUPABASE_ANON_KEY"),
-    {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-        detectSessionInUrl: false,
-      },
-    },
-  );
-  const { data, error } = await client.auth.signInWithPassword({
-    email,
-    password: env("DEMO_PASSWORD"),
+  const service = admin();
+  // generateLink can create a missing user. Resolve the existing seed first.
+  const { data: exporter, error: seedError } = await service
+    .from("exporters")
+    .select("owner_id")
+    .eq("iec_code", "AAKCS4821R")
+    .single();
+  if (seedError || !exporter?.owner_id)
+    throw new Error("The seeded Sundaram exporter is unavailable.");
+  const { data: existing, error: userError } =
+    await service.auth.admin.getUserById(exporter.owner_id);
+  if (
+    userError ||
+    existing.user?.email !== email ||
+    !existing.user.email_confirmed_at
+  )
+    throw new Error("The seeded Sundaram account is unavailable.");
+  const { data: link, error: linkError } =
+    await service.auth.admin.generateLink({
+      type: "magiclink",
+      email,
+    });
+  if (
+    linkError ||
+    link.user?.id !== existing.user.id ||
+    link.properties?.verification_type !== "magiclink" ||
+    !link.properties.hashed_token
+  )
+    throw new Error("Could not start a session for the demo exporter.");
+  const client = publicClient();
+  const { data, error } = await client.auth.verifyOtp({
+    type: "email",
+    token_hash: link.properties.hashed_token,
   });
-  if (error || !data.session || data.user?.email !== email)
+  if (
+    error ||
+    !data.session?.expires_at ||
+    data.user?.email !== email ||
+    data.user.id !== existing.user.id
+  )
     throw new Error(
       "The demo account is unavailable. Check its Supabase configuration.",
     );
   return {
     client,
     user: data.user,
-    expiresAt: data.session.expires_at! * 1000,
+    expiresAt: data.session.expires_at * 1000,
   };
 }
 
