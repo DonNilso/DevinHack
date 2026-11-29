@@ -238,37 +238,47 @@ export function CashPlanner({ nordApplied }: { nordApplied: boolean }) {
         <span className="muted">{current.events.length}</span>
       </div>
       <div className="tp-panel">
-        {current.events.map((e, idx) => (
-          <div className="tp-prow" key={`${e.day}-${e.label}-${idx}`}>
-            <span
-              className="mono muted"
-              style={{ width: 52, fontSize: 12, flex: "none" }}
-            >
-              {fmtForecastDate(e.day)}
-            </span>
-            <span className="tp-grow">
-              {e.label}
-              {e.sample && <span className="tp-sample">SAMPLE</span>}
-            </span>
-            <span
-              className="mono"
-              style={{
-                width: 90,
-                textAlign: "right",
-                color: e.amountLakh > 0 ? "var(--green)" : "var(--fg)",
-              }}
-            >
-              {e.amountLakh > 0 ? "+" : ""}
-              {fmtLakh(e.amountLakh)}
-            </span>
-            <span
-              className="mono muted"
-              style={{ width: 80, textAlign: "right", fontSize: 12 }}
-            >
-              {fmtLakh(current.balances[e.day])}
-            </span>
-          </div>
-        ))}
+        {current.events
+          .reduce<Array<{ event: (typeof current.events)[number]; balance: number }>>(
+            (acc, event) => {
+              const prev =
+                acc.length > 0 ? acc[acc.length - 1].balance : STARTING_BALANCE_LAKH;
+              acc.push({ event, balance: +(prev + event.amountLakh).toFixed(2) });
+              return acc;
+            },
+            [],
+          )
+          .map(({ event: e, balance }, idx) => (
+            <div className="tp-prow" key={`${e.day}-${e.label}-${idx}`}>
+              <span
+                className="mono muted"
+                style={{ width: 52, fontSize: 12, flex: "none" }}
+              >
+                {fmtForecastDate(e.day)}
+              </span>
+              <span className="tp-grow">
+                {e.label}
+                {e.sample && <span className="tp-sample">SAMPLE</span>}
+              </span>
+              <span
+                className="mono"
+                style={{
+                  width: 90,
+                  textAlign: "right",
+                  color: e.amountLakh > 0 ? "var(--green)" : "var(--fg)",
+                }}
+              >
+                {e.amountLakh > 0 ? "+" : ""}
+                {fmtLakh(e.amountLakh)}
+              </span>
+              <span
+                className="mono muted"
+                style={{ width: 80, textAlign: "right", fontSize: 12 }}
+              >
+                {fmtLakh(balance)}
+              </span>
+            </div>
+          ))}
       </div>
 
       <p className="muted" style={{ fontSize: 12, margin: 0 }}>
