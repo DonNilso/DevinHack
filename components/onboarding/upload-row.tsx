@@ -1,7 +1,12 @@
 "use client";
 import { CheckCircle2, LoaderCircle, Upload, X } from "lucide-react";
 import { useId, useRef, useState } from "react";
-import type { UploadAction, UploadedDoc, UploadKind } from "./types";
+import type {
+  RemoveAction,
+  UploadAction,
+  UploadedDoc,
+  UploadKind,
+} from "./types";
 
 export function UploadRow({
   label,
@@ -13,6 +18,7 @@ export function UploadRow({
   value,
   onChange,
   uploadAction,
+  removeAction,
   disabled = false,
   preview = false,
   readOnly = false,
@@ -29,6 +35,7 @@ export function UploadRow({
     extracted?: Record<string, string>,
   ) => void;
   uploadAction?: UploadAction;
+  removeAction?: RemoveAction;
   disabled?: boolean;
   preview?: boolean;
   readOnly?: boolean;
@@ -108,8 +115,26 @@ export function UploadRow({
               type="button"
               className="ob-link-btn"
               disabled={disabled || busy}
-              onClick={() => {
+              onClick={async () => {
                 setError(undefined);
+                if (
+                  value.documentId &&
+                  !value.localOnly &&
+                  removeAction &&
+                  !preview &&
+                  !readOnly
+                ) {
+                  setBusy(true);
+                  try {
+                    const res = await removeAction(value.documentId);
+                    if (!res.ok) {
+                      setError(res.error);
+                      return;
+                    }
+                  } finally {
+                    setBusy(false);
+                  }
+                }
                 if (inputRef.current) inputRef.current.value = "";
                 onChange(null);
               }}

@@ -73,6 +73,7 @@ export function VerificationStep({
   readOnly,
   preview,
   upload,
+  remove,
   run,
 }: StepProps & { run: Run }) {
   const {
@@ -460,6 +461,7 @@ export function VerificationStep({
                 })
               }
               uploadAction={upload}
+              removeAction={remove}
               disabled={pending}
               preview={preview}
               readOnly={readOnly}

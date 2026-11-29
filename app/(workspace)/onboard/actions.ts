@@ -8,7 +8,7 @@ import { failure } from "@/lib/forms";
 import { evaluate } from "@/lib/ai";
 import { screen } from "@/lib/providers";
 import type { Result } from "@/components/action";
-import type { UploadResult } from "@/components/onboarding/types";
+import type { RemoveResult, UploadResult } from "@/components/onboarding/types";
 import { requireDemoWrites } from "@/lib/demo-policy";
 import { invalidateWorkspaceCache } from "@/lib/cache";
 export async function identity(_: Result, data: FormData): Promise<Result> {
@@ -249,5 +249,42 @@ export async function uploadDocument(form: FormData): Promise<UploadResult> {
   } catch (e) {
     const err = failure(e);
     return { ok: false, error: err.error ?? "Upload failed." };
+  }
+}
+
+export async function removeDocument(
+  documentId: string,
+): Promise<RemoveResult> {
+  try {
+    requireDemoWrites();
+    const exp = await myExporter();
+    if (!exp) return { ok: false, error: "Business profile not found." };
+    const id = z.string().uuid().parse(documentId);
+    const service = admin();
+    const doc = checked(
+      await service
+        .from("documents")
+        .select("id,bucket,storage_path")
+        .eq("id", id)
+        .eq("exporter_id", exp.id)
+        .eq("bucket", "exporter-files")
+        .maybeSingle(),
+    );
+    if (!doc) return { ok: true };
+    if (doc.storage_path) {
+      await service.storage.from(doc.bucket).remove([doc.storage_path]);
+    }
+    checked(
+      await service
+        .from("documents")
+        .delete()
+        .eq("id", doc.id)
+        .eq("exporter_id", exp.id),
+    );
+    invalidateWorkspaceCache();
+    return { ok: true };
+  } catch (e) {
+    const err = failure(e);
+    return { ok: false, error: err.error ?? "Could not remove document." };
   }
 }

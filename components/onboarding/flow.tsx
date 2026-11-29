@@ -13,6 +13,7 @@ import {
   sourceKinds,
   type ConsentChoices,
   type Exporter,
+  type RemoveAction,
   type Run,
   type Saved,
   type SourceKind,
@@ -108,6 +109,7 @@ export function OnboardingFlow({
     connect: Run;
     verify: Run;
     upload?: UploadAction;
+    remove?: RemoveAction;
   };
   preview?: boolean;
   storageKey?: string;
@@ -176,6 +178,7 @@ export function OnboardingFlow({
     readOnly,
     preview,
     upload: actions.upload,
+    remove: actions.remove,
   };
   const progressPct = Math.round((step / (steps.length - 1)) * 100);
   return (

@@ -100,6 +100,7 @@ export function SourcesStep({
   preview,
   readOnly,
   upload,
+  remove,
   run,
 }: StepProps & { run: Run }) {
   const { sources, consents, uploads } = saved,
@@ -332,6 +333,7 @@ export function SourcesStep({
               })
             }
             uploadAction={upload}
+            removeAction={remove}
             preview={preview}
             readOnly={readOnly}
           />

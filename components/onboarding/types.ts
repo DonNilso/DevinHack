@@ -19,6 +19,8 @@ export type UploadResult =
   | { ok: true; doc: UploadedDoc; extracted?: Record<string, string> }
   | { ok: false; error: string };
 export type UploadAction = (data: FormData) => Promise<UploadResult>;
+export type RemoveResult = { ok: true } | { ok: false; error: string };
+export type RemoveAction = (documentId: string) => Promise<RemoveResult>;
 export type ConsentKey =
   | "account_aggregator"
   | "gst"
@@ -82,4 +84,5 @@ export type StepProps = {
   readOnly: boolean;
   preview: boolean;
   upload?: UploadAction;
+  remove?: RemoveAction;
 };

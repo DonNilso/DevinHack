@@ -3,7 +3,13 @@ import type { Exporter } from "@/components/onboarding/types";
 import { requireRole } from "@/lib/db";
 import { getExporterProfile } from "@/lib/cache";
 import { clampStep } from "@/lib/onboarding";
-import { connect, identity, uploadDocument, verify } from "./actions";
+import {
+  connect,
+  identity,
+  removeDocument,
+  uploadDocument,
+  verify,
+} from "./actions";
 const amount = (v: unknown) => (v == null ? null : Number(v));
 export default async function Onboard({
   searchParams,
@@ -37,7 +43,13 @@ export default async function Onboard({
     <OnboardingFlow
       step={step}
       exporter={exporter}
-      actions={{ identity, connect, verify, upload: uploadDocument }}
+      actions={{
+        identity,
+        connect,
+        verify,
+        upload: uploadDocument,
+        remove: removeDocument,
+      }}
     />
   );
 }

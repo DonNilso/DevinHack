@@ -24,6 +24,7 @@ export function IdentityStep({
   readOnly,
   preview,
   upload,
+  remove,
   run,
 }: StepProps & { run: Run }) {
   const values = saved.identity,
@@ -252,6 +253,7 @@ export function IdentityStep({
             value={saved.uploads.gst_certificate}
             onChange={(doc, ext) => onUploadChange("gst_certificate", doc, ext)}
             uploadAction={upload}
+            removeAction={remove}
             preview={preview}
             readOnly={readOnly}
           />
@@ -265,6 +267,7 @@ export function IdentityStep({
             value={saved.uploads.iec_certificate}
             onChange={(doc, ext) => onUploadChange("iec_certificate", doc, ext)}
             uploadAction={upload}
+            removeAction={remove}
             preview={preview}
             readOnly={readOnly}
           />
@@ -280,6 +283,7 @@ export function IdentityStep({
               onUploadChange("udyam_certificate", doc, ext)
             }
             uploadAction={upload}
+            removeAction={remove}
             preview={preview}
             readOnly={readOnly}
           />
