@@ -313,8 +313,8 @@ export async function deliver(_: Result, f: FormData): Promise<Result> {
           error: `Bank email sent. Exporter notification pending: ${e instanceof Error ? e.message : "Inkbox failed"}`,
         };
       }
-      invalidateWorkspaceCache();
     }
+    invalidateWorkspaceCache();
     redirect(`/orders/${o.id}`);
   } catch (e) {
     return failure(e);
