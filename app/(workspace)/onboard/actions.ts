@@ -8,6 +8,7 @@ import { failure } from "@/lib/forms";
 import { evaluate } from "@/lib/ai";
 import { screen } from "@/lib/providers";
 import type { Result } from "@/components/action";
+import type { UploadResult } from "@/components/onboarding/types";
 import { requireDemoWrites } from "@/lib/demo-policy";
 import { invalidateWorkspaceCache } from "@/lib/cache";
 export async function identity(_: Result, data: FormData): Promise<Result> {
@@ -148,4 +149,94 @@ async function checks(data: FormData, done: string): Promise<Result> {
     return failure(e);
   }
   redirect(done);
+}
+
+const kycExtractSchema = z.object({
+  legal_name: z.string().optional(),
+  address: z.string().optional(),
+  pan: z.string().optional(),
+  gstin: z.string().optional(),
+  iec_code: z.string().optional(),
+  udyam_number: z.string().optional(),
+});
+
+export async function uploadDocument(form: FormData): Promise<UploadResult> {
+  try {
+    requireDemoWrites();
+    const exp = await myExporter();
+    if (!exp) {
+      return {
+        ok: false,
+        error: "Save your business details first before uploading files.",
+      };
+    }
+    const kind = z
+      .enum(["kyc", "bank_statement", "ecgc_cover"])
+      .parse(form.get("kind"));
+    const rawPrefix = String(form.get("prefix") ?? form.get("slot") ?? kind)
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]/g, "")
+      .slice(0, 40);
+    const prefix = rawPrefix || kind;
+    const pdf = form.get("file");
+    if (!(pdf instanceof File) || !pdf.size || pdf.size > 5 * 1024 * 1024) {
+      return { ok: false, error: "Select a PDF up to 5 MB." };
+    }
+    const bytes = Buffer.from(await pdf.arrayBuffer());
+    if (bytes.subarray(0, 5).toString() !== "%PDF-") {
+      return { ok: false, error: "The file is not a valid PDF." };
+    }
+    const bucket = "exporter-files";
+    const storagePath = `${exp.id}/onboarding/${prefix}_${crypto.randomUUID()}.pdf`;
+    const service = admin();
+    checked(
+      await service.storage
+        .from(bucket)
+        .upload(storagePath, bytes, { contentType: "application/pdf" }),
+    );
+    const docRow = checked(
+      await service
+        .from("documents")
+        .insert({
+          exporter_id: exp.id,
+          kind,
+          bucket,
+          storage_path: storagePath,
+        })
+        .select("id")
+        .single(),
+    );
+    let extracted: Record<string, string> | undefined;
+    if (kind === "kyc" && process.env.ANTHROPIC_API_KEY?.trim()) {
+      try {
+        const parsed = await evaluate(
+          kycExtractSchema,
+          "Extract any Indian business registration identifiers (legal_name, address, pan, gstin, iec_code, udyam_number) explicitly present in this KYC certificate. Omit any field not clearly shown.",
+          { slot: prefix },
+          bytes,
+        );
+        const clean = Object.fromEntries(
+          Object.entries(parsed).filter(
+            ([, v]) => typeof v === "string" && v.trim().length > 0,
+          ),
+        ) as Record<string, string>;
+        if (Object.keys(clean).length) extracted = clean;
+      } catch {
+        // Upload succeeded; extraction is best-effort pre-fill.
+      }
+    }
+    invalidateWorkspaceCache();
+    return {
+      ok: true,
+      doc: {
+        name: pdf.name,
+        storagePath,
+        documentId: docRow?.id,
+      },
+      extracted,
+    };
+  } catch (e) {
+    const err = failure(e);
+    return { ok: false, error: err.error ?? "Upload failed." };
+  }
 }
