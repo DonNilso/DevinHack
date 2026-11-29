@@ -1,7 +1,13 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, BookOpen, Check, Landmark, ReceiptText } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpen,
+  Check,
+  Landmark,
+  ReceiptText,
+} from "lucide-react";
 
 type SourceKey = "account_aggregator" | "gst" | "accounting";
 
@@ -179,7 +185,8 @@ export function ProfileView({
     {
       k: "Export turnover",
       v: gst ? fmtInrLakh(gst.export_turnover_12m_inr) : "—",
-      s: gst?.export_turnover_12m_inr != null ? "last 12 months" : "Unavailable",
+      s:
+        gst?.export_turnover_12m_inr != null ? "last 12 months" : "Unavailable",
       src: "gst",
     },
     {
@@ -230,11 +237,16 @@ export function ProfileView({
             fills itself in.
           </p>
         </div>
-        {allConnected && (
-          <Link className="tp-btn primary lg" href="/">
-            See orders you can finance <ArrowRight size={15} />
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <Link className="tp-btn" href="/onboard?step=1">
+            Edit onboarding
           </Link>
-        )}
+          {allConnected && (
+            <Link className="tp-btn primary lg" href="/">
+              See orders you can finance <ArrowRight size={15} />
+            </Link>
+          )}
+        </div>
       </div>
 
       <div className="tp-steps">
@@ -285,7 +297,7 @@ export function ProfileView({
                 >
                   {sanctionsClear
                     ? "Clear"
-                    : exporter.sanctions_status ?? "Not run"}
+                    : (exporter.sanctions_status ?? "Not run")}
                 </span>
               </div>
             </div>

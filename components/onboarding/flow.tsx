@@ -4,17 +4,20 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useDemoReadOnly } from "@/components/action";
 import { identityFields } from "@/lib/identity";
+import { SUNDARAM_GSTIN, SUNDARAM_MCA_PEOPLE } from "@/lib/lookup";
 import { parseOwners, steps } from "@/lib/onboarding";
 import { IdentityStep } from "./identity-step";
 import { PassportStep } from "./passport-step";
 import { SourcesStep } from "./sources-step";
 import {
   sourceKinds,
+  type ConsentChoices,
   type Exporter,
   type Run,
   type Saved,
   type SourceKind,
   type SourceState,
+  type UploadAction,
 } from "./types";
 import { VerificationStep } from "./verification-step";
 import { Welcome } from "./welcome";
@@ -25,8 +28,30 @@ const idle = () =>
     SourceKind,
     SourceState
   >;
+const defaultConsents: ConsentChoices = {
+  account_aggregator: false,
+  gst: false,
+  accounting: false,
+  share_with_banks: false,
+};
+
 function initial(exporter: Exporter | null): Saved {
-  const owners = parseOwners(exporter?.score_explanation?.owners);
+  const parsedOwners = parseOwners(exporter?.score_explanation?.owners);
+  const isSundaram = exporter?.gstin?.trim().toUpperCase() === SUNDARAM_GSTIN;
+  const useMca = !parsedOwners.length && isSundaram;
+  const owners = useMca
+    ? SUNDARAM_MCA_PEOPLE.map((p) => ({ name: p.name, share: p.share }))
+    : parsedOwners.length
+      ? parsedOwners
+      : [{ name: "", share: "" }];
+  const ownerMeta = useMca
+    ? SUNDARAM_MCA_PEOPLE.map((p) => ({
+        role: p.role,
+        pan: p.pan,
+        kycVerified: p.kycVerified,
+        source: p.source,
+      }))
+    : owners.map(() => ({}));
   return {
     identity: Object.fromEntries(
       Object.keys(identityFields).map((k) => [
@@ -34,9 +59,26 @@ function initial(exporter: Exporter | null): Saved {
         String(exporter?.[k as keyof Exporter] ?? ""),
       ]),
     ),
+    provenance: isSundaram
+      ? {
+          legal_name: "GSTN",
+          address: "GSTN",
+          pan: "GSTN",
+          gstin: "GSTN",
+          iec_code: "DGFT",
+          udyam_number: "UDYAM",
+        }
+      : {},
+    enterpriseSize: isSundaram ? "Medium" : undefined,
     sources: idle(),
     consent: false,
-    owners: owners.length ? owners : [{ name: "", share: "" }],
+    consents: { ...defaultConsents },
+    uploads: {},
+    owners,
+    ownerMeta,
+    signatoryIndex: 0,
+    notifyChannels: ["email", "imessage"],
+    termsAccepted: false,
     reached: 0,
   };
 }
@@ -61,7 +103,12 @@ export function OnboardingFlow({
 }: {
   step: number;
   exporter: Exporter | null;
-  actions: { identity: Run; connect: Run; verify: Run };
+  actions: {
+    identity: Run;
+    connect: Run;
+    verify: Run;
+    upload?: UploadAction;
+  };
   preview?: boolean;
   storageKey?: string;
 }) {
@@ -78,6 +125,15 @@ export function OnboardingFlow({
         setSaved((s) => ({
           ...s,
           ...stored,
+          provenance: { ...s.provenance, ...(stored.provenance ?? {}) },
+          consents: { ...defaultConsents, ...(stored.consents ?? {}) },
+          uploads: { ...(stored.uploads ?? {}) },
+          ownerMeta: Array.isArray(stored.ownerMeta)
+            ? stored.ownerMeta
+            : s.ownerMeta,
+          notifyChannels: Array.isArray(stored.notifyChannels)
+            ? stored.notifyChannels
+            : s.notifyChannels,
           sources: Object.fromEntries(
             sourceKinds.map((k) => [
               k,
@@ -112,7 +168,16 @@ export function OnboardingFlow({
       },
       [router, path],
     );
-  const props = { exporter, saved, update, go, readOnly, preview };
+  const props = {
+    exporter,
+    saved,
+    update,
+    go,
+    readOnly,
+    preview,
+    upload: actions.upload,
+  };
+  const progressPct = Math.round((step / (steps.length - 1)) * 100);
   return (
     <div className="ob">
       {preview && (
@@ -127,10 +192,9 @@ export function OnboardingFlow({
       )}
       {step > 0 && (
         <nav className="ob-progress" aria-label="Onboarding progress">
-          <p className="eyebrow">
-            STEP 0{step + 1} OF 0{steps.length} &nbsp;/&nbsp;{" "}
-            {steps[step].name.toUpperCase()}
-          </p>
+          <div className="ob-bar" aria-hidden>
+            <div style={{ width: `${progressPct}%` }} />
+          </div>
           <ol>
             {steps.map((s, i) => {
               const state =
