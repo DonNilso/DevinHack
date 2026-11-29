@@ -1,11 +1,10 @@
-import Link from "next/link";
-import { Action } from "@/components/action";
-import { IdentityForm } from "@/components/identity-form";
+import { OnboardingFlow } from "@/components/onboarding/flow";
+import type { Exporter } from "@/components/onboarding/types";
 import { requireRole } from "@/lib/db";
 import { getExporterProfile } from "@/lib/cache";
-import { identityFields } from "@/lib/identity";
-import { sourceNames } from "@/lib/sources";
-import { connect, runChecks } from "./actions";
+import { clampStep } from "@/lib/onboarding";
+import { connect, identity, verify } from "./actions";
+const amount = (v: unknown) => (v == null ? null : Number(v));
 export default async function Onboard({
   searchParams,
 }: {
@@ -16,77 +15,29 @@ export default async function Onboard({
       getExporterProfile(),
       searchParams,
     ]),
-    step = exp ? Math.min(3, Math.max(1, Number(stepParam) || 1)) : 1;
+    requested = clampStep(stepParam),
+    // Later steps need a saved business identity.
+    step = exp ? requested : Math.min(1, requested);
+  const exporter: Exporter | null = exp && {
+    legal_name: exp.legal_name,
+    address: exp.address,
+    pan: exp.pan,
+    gstin: exp.gstin,
+    iec_code: exp.iec_code,
+    udyam_number: exp.udyam_number,
+    kyc_status: exp.kyc_status,
+    kyc_expires_at: exp.kyc_expires_at,
+    sanctions_status: exp.sanctions_status,
+    credit_score: amount(exp.credit_score),
+    credit_limit: amount(exp.credit_limit),
+    limit_used: amount(exp.limit_used),
+    score_explanation: exp.score_explanation,
+  };
   return (
-    <>
-      <p className="eyebrow">EXPORTER PASSPORT &nbsp; / &nbsp; 0{step} OF 03</p>
-      <h1>
-        {
-          ["Business identity", "Connect data sources", "Owners and checks"][
-            step - 1
-          ]
-        }
-      </h1>
-      <nav className="row space">
-        {["Identity", "Sources", "Owners"].map((x, i) => (
-          <Link
-            key={x}
-            className={`pill ${step === i + 1 ? "blue" : ""}`}
-            href={`/onboard?step=${i + 1}`}
-          >
-            0{i + 1} · {x}
-          </Link>
-        ))}
-      </nav>
-      {step === 1 ? (
-        <section className="card">
-          <IdentityForm
-            reference={Object.fromEntries(
-              Object.keys(identityFields).map((k) => [
-                k,
-                String(exp?.[k] ?? ""),
-              ]),
-            )}
-          />
-        </section>
-      ) : step === 2 ? (
-        <>
-          <p>
-            Demo connections read your existing Supabase summaries, not live
-            banking or tax feeds.
-          </p>
-          <div className="grid space">
-            {Object.entries(sourceNames).map(([k, v]) => (
-              <section className="card stack" key={k}>
-                <h2>{v}</h2>
-                <Action run={connect} secondary title="Connect">
-                  <input type="hidden" name="kind" value={k} />
-                </Action>
-              </section>
-            ))}
-          </div>
-          <Link className="button" href="/onboard?step=3">
-            Continue to owners
-          </Link>
-        </>
-      ) : (
-        <section className="card stack">
-          <p>
-            Run a sanctions check on the exporter and calculate an indicative
-            limit from the connected data.
-          </p>
-          <Action run={runChecks} title="Screen and score">
-            <label>
-              Beneficial owners
-              <textarea
-                name="owners"
-                required
-                defaultValue={exp?.score_explanation?.owners}
-              />
-            </label>
-          </Action>
-        </section>
-      )}
-    </>
+    <OnboardingFlow
+      step={step}
+      exporter={exporter}
+      actions={{ identity, connect, verify }}
+    />
   );
 }

@@ -1,0 +1,162 @@
+"use client";
+import { Check, FlaskConical } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import { useDemoReadOnly } from "@/components/action";
+import { identityFields } from "@/lib/identity";
+import { parseOwners, steps } from "@/lib/onboarding";
+import { IdentityStep } from "./identity-step";
+import { PassportStep } from "./passport-step";
+import { SourcesStep } from "./sources-step";
+import {
+  sourceKinds,
+  type Exporter,
+  type Run,
+  type Saved,
+  type SourceKind,
+  type SourceState,
+} from "./types";
+import { VerificationStep } from "./verification-step";
+import { Welcome } from "./welcome";
+import "./onboarding.css";
+
+const idle = () =>
+  Object.fromEntries(sourceKinds.map((k) => [k, { status: "idle" }])) as Record<
+    SourceKind,
+    SourceState
+  >;
+function initial(exporter: Exporter | null): Saved {
+  const owners = parseOwners(exporter?.score_explanation?.owners);
+  return {
+    identity: Object.fromEntries(
+      Object.keys(identityFields).map((k) => [
+        k,
+        String(exporter?.[k as keyof Exporter] ?? ""),
+      ]),
+    ),
+    sources: idle(),
+    consent: false,
+    owners: owners.length ? owners : [{ name: "", share: "" }],
+    reached: 0,
+  };
+}
+
+export function OnboardingFlow({
+  step,
+  exporter,
+  actions,
+  preview = false,
+  storageKey = "tradepassport-onboarding",
+}: {
+  step: number;
+  exporter: Exporter | null;
+  actions: { identity: Run; connect: Run; verify: Run };
+  preview?: boolean;
+  storageKey?: string;
+}) {
+  const router = useRouter(),
+    path = usePathname(),
+    readOnly = useDemoReadOnly(),
+    [saved, setSaved] = useState(() => initial(exporter)),
+    [loaded, setLoaded] = useState(false);
+  // Entered information survives reloads and server redirects between steps.
+  useEffect(() => {
+    try {
+      const stored = JSON.parse(sessionStorage.getItem(storageKey) ?? "null");
+      if (stored)
+        setSaved((s) => ({
+          ...s,
+          ...stored,
+          sources: Object.fromEntries(
+            sourceKinds.map((k) => [
+              k,
+              stored.sources?.[k]?.status === "connected"
+                ? stored.sources[k]
+                : { status: "idle" },
+            ]),
+          ) as Saved["sources"],
+        }));
+    } catch {}
+    setLoaded(true);
+  }, [storageKey]);
+  useEffect(() => {
+    if (loaded) sessionStorage.setItem(storageKey, JSON.stringify(saved));
+  }, [saved, loaded, storageKey]);
+  useEffect(() => {
+    if (loaded)
+      setSaved((s) => (s.reached >= step ? s : { ...s, reached: step }));
+  }, [step, loaded]);
+  const update = useCallback(
+      (patch: Partial<Saved> | ((s: Saved) => Partial<Saved>)) =>
+        setSaved((s) => ({
+          ...s,
+          ...(typeof patch === "function" ? patch(s) : patch),
+        })),
+      [],
+    ),
+    go = useCallback(
+      (n: number) => {
+        router.push(`${path}?step=${n}`);
+        window.scrollTo({ top: 0 });
+      },
+      [router, path],
+    );
+  const props = { exporter, saved, update, go, readOnly, preview };
+  return (
+    <div className="ob">
+      {preview && (
+        <p className="ob-banner">
+          <FlaskConical size={15} aria-hidden />
+          <span>
+            <strong>Development preview.</strong> Every figure and result on
+            these screens is synthetic. No bank, tax, sanctions or credit check
+            is performed.
+          </span>
+        </p>
+      )}
+      {step > 0 && (
+        <nav className="ob-progress" aria-label="Onboarding progress">
+          <p className="eyebrow">
+            STEP 0{step + 1} OF 0{steps.length} &nbsp;/&nbsp;{" "}
+            {steps[step].name.toUpperCase()}
+          </p>
+          <ol>
+            {steps.map((s, i) => {
+              const state =
+                  i === step ? "current" : i < step ? "done" : "upcoming",
+                open = i <= Math.max(saved.reached, step) && i !== step;
+              return (
+                <li key={s.key} className={`ob-${state}`}>
+                  <button
+                    type="button"
+                    disabled={!open}
+                    aria-current={i === step ? "step" : undefined}
+                    onClick={() => go(i)}
+                  >
+                    <span className="ob-dot">
+                      {i < step ? <Check size={14} /> : i + 1}
+                    </span>
+                    <span className="ob-step-name">{s.name}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </nav>
+      )}
+      <div className="ob-body" key={step}>
+        {step === 0 ? (
+          <Welcome {...props} />
+        ) : step === 1 ? (
+          <IdentityStep {...props} run={actions.identity} />
+        ) : step === 2 ? (
+          <SourcesStep {...props} run={actions.connect} />
+        ) : step === 3 ? (
+          <VerificationStep {...props} run={actions.verify} />
+        ) : (
+          <PassportStep {...props} />
+        )}
+      </div>
+    </div>
+  );
+}
