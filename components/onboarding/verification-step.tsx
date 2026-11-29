@@ -178,13 +178,15 @@ export function VerificationStep({
           text: "Not yet verified. It is confirmed only when a connected source independently shows the same business details.",
         },
   ];
-  const blocked = !text
-    ? "Add at least one beneficial owner to continue."
-    : total > 100
-      ? "Ownership shares add up to more than 100%."
-      : readOnly
-        ? "This shared demo is read-only, so new checks cannot be run."
-        : undefined;
+  const blocked = readOnly
+    ? "This shared demo is read-only, so new checks cannot be run."
+    : connected.length < sourceKinds.length
+      ? "Go back and connect all three data sources, with your consent, before running the checks."
+      : !text
+        ? "Add at least one beneficial owner to continue."
+        : total > 100
+          ? "Ownership shares add up to more than 100%."
+          : undefined;
   const friendly = error && explain(error);
   return (
     <form
