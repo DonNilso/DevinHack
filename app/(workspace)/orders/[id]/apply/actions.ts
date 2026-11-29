@@ -29,6 +29,13 @@ export async function signAndSend(
     }
 
     const { order: o, exp, client } = await ownedOrder(orderId);
+    if (o.status !== "recommended") {
+      return {
+        error:
+          "This order must be cleared and recommended before sending to a bank.",
+      };
+    }
+
     const bank = checked(
       await client
         .from("banks")
@@ -50,16 +57,53 @@ export async function signAndSend(
         .maybeSingle(),
     );
 
-    const product = rec?.recommended_product ?? "pcfc";
-    const opts = Array.isArray(rec?.options)
+    const product = rec?.recommended_product;
+    if (!rec || !["packing_credit_inr", "pcfc"].includes(product)) {
+      return {
+        error:
+          "The Bandhan packing-credit form applies only to PCFC or INR packing credit.",
+      };
+    }
+
+    const opts = Array.isArray(rec.options)
       ? (rec.options as Array<Record<string, unknown>>)
       : [];
     const opt = opts.find((x) => x.product === product) ?? opts[0];
     const ccy = product === "packing_credit_inr" ? "INR" : (o.currency ?? "USD");
+    const fx =
+      ccy === (o.currency ?? "USD")
+        ? 1
+        : typeof opt?.fx_inr === "number" && opt.fx_inr > 0
+          ? opt.fx_inr
+          : 83.4;
     const amount =
-      typeof opt?.amount_usd === "number" && ccy !== "INR"
-        ? Math.round(opt.amount_usd)
-        : Math.round((Number(o.amount) || 0) * 0.75);
+      ccy === "INR"
+        ? typeof opt?.amount_inr === "number"
+          ? Math.round(opt.amount_inr)
+          : typeof opt?.max_amount === "number" && opt.currency === "INR"
+            ? Math.round(opt.max_amount)
+            : Math.round((Number(o.amount) || 0) * 0.75 * fx)
+        : typeof opt?.amount_usd === "number"
+          ? Math.round(opt.amount_usd)
+          : typeof opt?.max_amount === "number"
+            ? Math.round(opt.max_amount)
+            : Math.round((Number(o.amount) || 0) * 0.75);
+
+    const origDoc = checked(
+      await client
+        .from("documents")
+        .select("id,filename,bucket,storage_path,kind")
+        .eq("order_id", o.id)
+        .in("kind", ["lc", "contract"])
+        .limit(1)
+        .maybeSingle(),
+    );
+    if (!origDoc) {
+      return {
+        error:
+          "Upload the original LC or export contract PDF before sending to Bandhan.",
+      };
+    }
 
     const service = admin();
     const appId = stableId(o.id, bank.id, "application");
@@ -96,14 +140,17 @@ export async function signAndSend(
           goods_description: o.goods_description ?? "Export goods",
           hs_code: String(lcFields.hs_code ?? "6109.10.00"),
           port_of_loading: o.port_of_loading ?? "Chennai Seaport, India",
-          port_of_discharge: o.port_of_discharge ?? "Hamburg, Germany",
+          port_of_discharge_country:
+            o.port_of_discharge ?? "Hamburg, Germany",
+          country_of_origin: "India",
           mode_of_shipment: "Sea",
-          latest_shipment_date: o.latest_shipment_date ?? "",
-          advance_received: `${o.currency ?? "USD"} 0`,
+          expected_shipment_date: o.latest_shipment_date ?? "",
+          licence_details: "N/A",
+          advance_payment: `${o.currency ?? "USD"} 0`,
           credit_account_no: "101800042731",
+          charges_debit_account: "101800042731",
+          company_name_stamp: exp.legal_name,
           end_use: `Raw materials, manufacturing and packing for export under ${o.lc_number ?? o.reference ?? "export order"}`,
-          interest_equalisation: ieConfirmed ? "Yes" : "No",
-          export_order_enclosed: "Yes",
         },
         ieConfirmed,
       );
@@ -157,12 +204,9 @@ export async function signAndSend(
       ) ?? [];
 
     const formRow = docs.find((d) => d.kind === "bandhan_form");
-    const origRow = docs.find((d) => d.kind === "lc" || d.kind === "contract");
     if (!formRow) throw new Error("Bandhan form PDF is missing.");
     const formPdf = await privatePdf(client, formRow, exp.id, o.id);
-    const origPdf = origRow
-      ? await privatePdf(client, origRow, exp.id, o.id)
-      : formPdf;
+    const origPdf = await privatePdf(client, origDoc, exp.id, o.id);
 
     const mail = await mailPack(
       appId,
