@@ -71,10 +71,11 @@ const consentItems: Array<{
   {
     key: "accounting",
     title: "Invoices from Zoho Books or Tally",
+    required: true,
     reads: "Export invoices, buyer names and open receivables.",
     purpose:
       "Pre-fill future applications and measure average collection days.",
-    basis: "Optional consent under DPDP Act, 2023.",
+    basis: "Explicit consent under DPDP Act, 2023.",
   },
   {
     key: "share_with_banks",
@@ -104,7 +105,8 @@ export function SourcesStep({
   run,
 }: StepProps & { run: Run }) {
   const { sources, consents, uploads } = saved,
-    requiredConsent = consents.account_aggregator && consents.gst,
+    requiredConsent =
+      consents.account_aggregator && consents.gst && consents.accounting,
     allConsents = consentItems.every((c) => consents[c.key]),
     connected = sourceKinds.filter((k) => sources[k].status === "connected"),
     busy = sourceKinds.some((k) => sources[k].status === "connecting"),
@@ -115,7 +117,7 @@ export function SourcesStep({
       const next = { ...s.consents, [key]: checked };
       return {
         consents: next,
-        consent: next.account_aggregator && next.gst,
+        consent: next.account_aggregator && next.gst && next.accounting,
       };
     });
   }
@@ -131,6 +133,7 @@ export function SourcesStep({
   }
 
   async function connect(kind: SourceKind) {
+    if (!consents[kind]) return;
     const set = (state: (typeof sources)[SourceKind]) =>
       update((s) => ({ sources: { ...s.sources, [kind]: state } }));
     set({ status: "connecting" });
@@ -154,7 +157,7 @@ export function SourcesStep({
 
   async function connectAll() {
     const pendingKinds = sourceKinds.filter(
-      (k) => sources[k].status !== "connected",
+      (k) => consents[k] && sources[k].status !== "connected",
     );
     await Promise.all(pendingKinds.map((k) => connect(k)));
   }
@@ -248,7 +251,7 @@ export function SourcesStep({
                   <Status tone="blue">Connecting…</Status>
                 ) : s.status === "failed" ? (
                   <Status tone="red">Not connected</Status>
-                ) : requiredConsent ? (
+                ) : consents[kind] ? (
                   <Status tone="grey">Not connected</Status>
                 ) : (
                   <Status tone="amber">Needs your consent</Status>
@@ -291,7 +294,7 @@ export function SourcesStep({
                 <button
                   type="button"
                   className={`button ${s.status === "failed" ? "secondary" : ""}`}
-                  disabled={!requiredConsent || s.status === "connecting"}
+                  disabled={!consents[kind] || s.status === "connecting"}
                   onClick={() => connect(kind)}
                 >
                   {s.status === "failed" ? (
