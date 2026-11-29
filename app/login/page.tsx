@@ -1,6 +1,7 @@
 import { FilePlus2, LayoutDashboard, UserCheck } from "lucide-react";
 import { Action } from "@/components/action";
 import { Brand } from "@/components/brand";
+import { ClearOnboardingDraft } from "@/components/onboarding/flow";
 import { demoConfigured } from "@/lib/config";
 import { demoWritesEnabled } from "@/lib/demo-policy";
 import { enterDemo } from "./actions";
@@ -48,6 +49,7 @@ export default function Login() {
   ];
   return (
     <main className="landing">
+      <ClearOnboardingDraft />
       <header>
         <Brand />
         <div className="between">

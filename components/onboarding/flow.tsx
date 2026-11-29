@@ -41,12 +41,23 @@ function initial(exporter: Exporter | null): Saved {
   };
 }
 
+export const onboardingDraftKey = "tradepassport-onboarding";
+// Drafts live in sessionStorage; drop them when a visitor leaves the shared demo.
+export function ClearOnboardingDraft() {
+  useEffect(() => {
+    try {
+      sessionStorage.removeItem(onboardingDraftKey);
+    } catch {}
+  }, []);
+  return null;
+}
+
 export function OnboardingFlow({
   step,
   exporter,
   actions,
   preview = false,
-  storageKey = "tradepassport-onboarding",
+  storageKey = onboardingDraftKey,
 }: {
   step: number;
   exporter: Exporter | null;
