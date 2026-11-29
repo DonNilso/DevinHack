@@ -55,7 +55,7 @@ export async function compareOptions(id: unknown) {
       .from("screenings")
       .select("*")
       .eq("order_id", order.id)
-      .order("created_at", { ascending: false }),
+      .order("checked_at", { ascending: false }),
     client
       .from("documents")
       .select("kind")

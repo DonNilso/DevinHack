@@ -90,7 +90,7 @@ export default async function Inbox({
         body: `${buyerName.split(" ")[0]} LC attached.`,
         files: [
           {
-            name: lcDoc.filename,
+            name: lcDoc.file_name ?? "LC.pdf",
             href: `/api/document/${lcDoc.id}`,
           },
         ],
@@ -150,7 +150,10 @@ export default async function Inbox({
         : undefined;
       const appFiles = [formDoc, lcDoc]
         .filter((d): d is NonNullable<typeof d> => Boolean(d))
-        .map((d) => ({ name: d.filename, href: `/api/document/${d.id}` }));
+        .map((d) => ({
+          name: d.file_name ?? "document.pdf",
+          href: `/api/document/${d.id}`,
+        }));
       const files: InboxAttachment[] | undefined =
         msgAppId && m.direction === "outbound" && appFiles.length > 0
           ? appFiles

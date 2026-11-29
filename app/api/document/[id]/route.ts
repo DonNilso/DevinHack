@@ -21,7 +21,7 @@ export async function GET(
     return new Response("Document not available", { status: 404 });
   return new Response(data, {
     headers: pdfHeaders(
-      d.filename ?? "trade-document.pdf",
+      d.file_name ?? "trade-document.pdf",
       new URL(req.url).searchParams.has("download"),
     ),
   });
