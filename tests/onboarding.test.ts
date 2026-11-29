@@ -59,3 +59,11 @@ test("owner shares without a leading zero round-trip", () => {
   const owners = [{ name: "Asha", share: ".5" }];
   assert.deepEqual(parseOwners(formatOwners(owners)), owners);
 });
+test("ownership totals ignore floating-point drift", () => {
+  assert.equal(
+    ownershipTotal(
+      ["25.1", "39.2", "35.7"].map((share) => ({ name: "x", share })),
+    ),
+    100,
+  );
+});
