@@ -93,9 +93,10 @@ export async function notifyExporter(
     throw new Error(
       `iMessage not confirmed (Inkbox ${r.status}). Check identity, line and recipient opt-in.`,
     );
+  const raw = await r.json();
   const v = z
     .object({ id: z.string(), conversation_id: z.string() })
-    .parse(await r.json());
+    .parse(raw?.message ?? raw);
   checked(
     await admin()
       .from("messages")
