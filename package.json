@@ -1,12 +1,16 @@
 {
   "name": "tradepassport",
   "version": "1.0.0",
-  "main": "index.js",
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
     "test": "tsx --test tests/*.test.ts",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "db:types": "node scripts/gen-types.mjs",
+    "specimens": "node scripts/specimens.mjs",
     "typecheck": "tsc --noEmit"
   },
   "keywords": [],
