@@ -2,12 +2,7 @@
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { ShipMark } from "@/components/brand";
-import {
-  Columns3,
-  Inbox,
-  TrendingUp,
-  UserRound,
-} from "lucide-react";
+import { Columns3, Inbox, TrendingUp, UserRound } from "lucide-react";
 
 export function Rail({
   ordersBadge = 0,
