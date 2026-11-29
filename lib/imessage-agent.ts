@@ -736,6 +736,17 @@ export async function executeAgentTool(
         await service.from("quotes").select("*").eq("id", quote_id).single(),
       );
       if (!quote) return { error: `Quote ${quote_id} not found.` };
+      if (["accepted", "declined", "expired"].includes(quote.status)) {
+        return { error: `Quote ${quote_id} is already ${quote.status}.` };
+      }
+      if (
+        decision === "accepted" &&
+        quote.valid_until &&
+        String(quote.valid_until).slice(0, 10) <
+          new Date().toISOString().slice(0, 10)
+      ) {
+        return { error: "This quote has expired and cannot be accepted." };
+      }
       const app = checked(
         await service
           .from("applications")
@@ -753,28 +764,41 @@ export async function executeAgentTool(
           .single(),
       );
       if (!order) return { error: "Quote does not belong to this exporter." };
+      if (app.status !== "quoted" || order.status !== "quoted") {
+        return {
+          error: "Application is not currently awaiting a quote decision.",
+        };
+      }
 
-      checked(
+      const updatedQuote = checked(
         await service
           .from("quotes")
           .update({ status: decision })
-          .eq("id", quote.id),
+          .eq("id", quote.id)
+          .eq("status", quote.status)
+          .select("id")
+          .maybeSingle(),
       );
+      if (!updatedQuote) {
+        return { error: "Quote status changed concurrently; please retry." };
+      }
       checked(
         await service
           .from("applications")
           .update({ status: decision })
-          .eq("id", app.id),
+          .eq("id", app.id)
+          .eq("status", "quoted"),
       );
       checked(
         await service.from("order_events").insert({
           order_id: order.id,
           event_type: `quote_${decision}`,
-          from_status: order.status,
-          to_status: order.status,
+          from_status: "quoted",
+          to_status: "quoted",
           payload: {
             action: `quote_${decision}`,
             quote_id: quote.id,
+            application_id: app.id,
             via: "imessage_agent",
           },
         }),
