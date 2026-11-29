@@ -1,91 +1,43 @@
 "use server";
-import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { ownedOrder, event } from "@/lib/orders";
-import { session, admin, checked } from "@/lib/db";
-import { failure } from "@/lib/forms";
-import type { Result } from "@/components/action";
+import { admin } from "@/lib/db";
 import { requireDemoWrites } from "@/lib/demo-policy";
-export async function quoteDecision(_: Result, f: FormData): Promise<Result> {
-  try {
-    requireDemoWrites();
-    const { client, order } = await ownedOrder(f.get("order"));
-    const id = z.uuid().parse(f.get("quote")),
-      decision = z.enum(["accepted", "declined"]).parse(f.get("decision"));
-    const quote = checked(
-      await client.from("quotes").select("*").eq("id", id).single(),
-    );
-    if (!quote || ["accepted", "declined", "expired"].includes(quote.status))
-      throw new Error("Quote is not pending.");
-    if (
-      decision === "accepted" &&
-      quote.valid_until &&
-      String(quote.valid_until).slice(0, 10) <
-        new Date().toISOString().slice(0, 10)
-    )
-      throw new Error("This quote has expired.");
-    const app = checked(
-      await client
-        .from("applications")
-        .select("*")
-        .eq("id", quote.application_id)
-        .eq("order_id", order.id)
-        .eq("status", "quoted")
-        .single(),
-    );
-    if (!app || order.status !== "quoted")
-      throw new Error("Application is not awaiting a quote decision.");
-    checked(
-      await client
-        .from("quotes")
-        .update({ status: decision })
-        .eq("id", id)
-        .eq("status", quote.status)
-        .select("id")
-        .single(),
-    );
-    checked(
-      await admin()
-        .from("applications")
-        .update({ status: decision })
-        .eq("id", app.id)
-        .eq("status", "quoted"),
-    );
-    await event(admin(), order.id, "quoted", "quoted", {
-      action: `quote_${decision}`,
-      quote_id: id,
-      application_id: app.id,
-    });
-    redirect(`/inbox?order=${order.id}`);
-  } catch (e) {
-    return failure(e);
-  }
+import { invalidateWorkspaceCache } from "@/lib/cache";
+import { failure } from "@/lib/forms";
+import { ownedOrder } from "@/lib/orders";
+
+export interface InboxSendState {
+  ok?: boolean;
+  error?: string;
+  sentAt?: string;
 }
-export async function reply(_: Result, f: FormData): Promise<Result> {
+
+export async function sendInboxNote(
+  _: InboxSendState,
+  form: FormData,
+): Promise<InboxSendState> {
   try {
     requireDemoWrites();
-    const { client, role } = await session(),
-      id = z.uuid().parse(f.get("order")),
-      body = z.string().trim().min(1).max(6000).parse(f.get("body"));
-    const order = checked(
-      await client.from("orders").select("id,status").eq("id", id).single(),
-    );
-    if (!order) throw new Error("Order unavailable.");
-    checked(
-      await client.from("messages").insert({
-        order_id: id,
-        channel: "in_app",
-        direction: "outbound",
-        sender_type: role,
-        subject: "Workspace note",
-        body,
-      }),
-    );
-    await event(admin(), id, order.status, order.status, {
-      action: "workspace_note",
+    const orderId = z.uuid().parse(form.get("orderId"));
+    const body = z.string().trim().min(1, "Write a message first.").max(4000).parse(form.get("body"));
+    const { order, exp } = await ownedOrder(orderId);
+    const service = admin();
+    const ins = await service.from("messages").insert({
+      order_id: order.id,
+      channel: "note",
+      direction: "outbound",
+      sender_type: "exporter",
+      from_address: exp.trade_name ?? exp.legal_name,
+      to_address: "note",
+      body,
     });
-    redirect(`/inbox?order=${id}`);
+    if (ins.error) throw new Error(ins.error.message);
+    invalidateWorkspaceCache();
+    revalidatePath("/inbox");
+    return { ok: true, sentAt: new Date().toISOString() };
   } catch (e) {
-    return failure(e);
+    const f = failure(e);
+    return { error: f.error ?? "Could not send message." };
   }
 }
