@@ -117,10 +117,11 @@ export function ProfileView({
   }
 
   function handleConnect(target: SourceKey | "all") {
-    const keys: SourceKey[] =
+    const keys: SourceKey[] = (
       target === "all"
-        ? ["account_aggregator", "gst", "accounting"]
-        : [target];
+        ? (["account_aggregator", "gst", "accounting"] as SourceKey[])
+        : [target]
+    ).filter((k) => !connected[k]);
     const availableKeys = keys.filter(
       (k) => sourceList.find((s) => s.key === k)?.available,
     );
@@ -157,7 +158,7 @@ export function ProfileView({
       : (exporter.score_explanation?.reasons ?? []).map((r, i) => ({
           factor: `Factor ${i + 1}`,
           detail: r,
-          impact: "+",
+          impact: "•",
         }));
 
   const factItems: Array<{
@@ -410,16 +411,21 @@ export function ProfileView({
                 </div>
                 {drivers.map((d) => {
                   const pos = d.impact === "+";
+                  const neg = d.impact === "-" || d.impact === "−";
                   return (
                     <div className="tp-prow" key={d.factor}>
                       <span
                         className="mono"
                         style={{
                           width: 12,
-                          color: pos ? "var(--green)" : "var(--red)",
+                          color: pos
+                            ? "var(--green)"
+                            : neg
+                              ? "var(--red)"
+                              : "var(--muted)",
                         }}
                       >
-                        {pos ? "+" : "−"}
+                        {pos ? "+" : neg ? "−" : "•"}
                       </span>
                       <span style={{ width: 140, fontWeight: 500 }}>
                         {d.factor}
