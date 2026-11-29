@@ -1,0 +1,17 @@
+{
+  "_note": "Data the platform already holds from onboarding/KYC (fictional). Not in the LC.",
+  "legal_name": "SUNDARAM KNITWEAR EXPORTS PRIVATE LIMITED",
+  "registered_address": "14/2 AVINASHI ROAD, TIRUPPUR 641603, TAMIL NADU, INDIA",
+  "iec": "AAKCS4821R",
+  "lei": "9845001SKE26TIRP0042",
+  "dgft_uin": "N/A",
+  "udyam_msme": "UDYAM-TN-31-0047815",
+  "bank": "Bandhan Bank Ltd",
+  "branch": "Tiruppur",
+  "current_account_no": "101800042731",
+  "pc_credit_account_no": "101800042731",
+  "ecgc_policy": "WTPC cover held by bank (bank-side)",
+  "authorised_signatory": "R. SUNDARAM, DIRECTOR",
+  "advance_received_usd": 0,
+  "packing_credit_margin_pct": 75
+}

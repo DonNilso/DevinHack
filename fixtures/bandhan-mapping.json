@@ -1,0 +1,202 @@
+{
+  "_form": "Bandhan Bank - Application for Disbursement of Packing Credit (Annexure 3, rev. 21.09.2024)",
+  "_source_kinds": {
+    "lc": "read straight from the LC / export contract (MT700 tag given)",
+    "profile": "exporter onboarding/KYC data the platform already holds",
+    "computed": "derived by a rule from LC + profile",
+    "inferred": "default or assumption; exporter must confirm before sending"
+  },
+  "fields": [
+    {
+      "field": "date",
+      "source": "computed",
+      "rule": "today, DDMMYYYY"
+    },
+    {
+      "field": "branch",
+      "source": "profile",
+      "path": "branch"
+    },
+    {
+      "field": "account_no",
+      "source": "profile",
+      "path": "current_account_no"
+    },
+    {
+      "field": "iec_no",
+      "source": "profile",
+      "path": "iec",
+      "check": "must equal IEC quoted in LC 47A if present"
+    },
+    {
+      "field": "lei_no",
+      "source": "profile",
+      "path": "lei",
+      "note": "mandatory for single transactions >= INR 50 crore; fill if held"
+    },
+    {
+      "field": "dgft_uin",
+      "source": "inferred",
+      "path": "dgft_uin",
+      "default": "N/A"
+    },
+    {
+      "field": "exporter_name",
+      "source": "lc",
+      "tag": "59",
+      "path": "59_beneficiary.name",
+      "check": "must match profile.legal_name"
+    },
+    {
+      "field": "exporter_address",
+      "source": "lc",
+      "tag": "59",
+      "path": "59_beneficiary.address"
+    },
+    {
+      "field": "currency_and_amount",
+      "source": "computed",
+      "rule": "32B.currency + round(32B.amount * profile.packing_credit_margin_pct/100 - advance_received)",
+      "note": "PCFC if currency != INR; margin is bank policy (inferred 75%)"
+    },
+    {
+      "field": "importer_name_address",
+      "source": "lc",
+      "tag": "50",
+      "path": "50_applicant"
+    },
+    {
+      "field": "importer_lei",
+      "source": "inferred",
+      "default": "Not available",
+      "note": "could be looked up via GLEIF public API by buyer name"
+    },
+    {
+      "field": "invoice_no_date",
+      "source": "lc",
+      "tag": "45A",
+      "path": "45A_goods.proforma_invoice",
+      "note": "proforma invoice referenced in 45A; else from uploaded PI"
+    },
+    {
+      "field": "invoice_value_incoterms",
+      "source": "lc",
+      "tag": "32B+45A",
+      "rule": "32B amount + 45A incoterms"
+    },
+    {
+      "field": "goods_description",
+      "source": "lc",
+      "tag": "45A",
+      "path": "45A_goods.description"
+    },
+    {
+      "field": "hs_code",
+      "source": "lc",
+      "tag": "45A",
+      "path": "45A_goods.hs_code",
+      "note": "if absent, classify from description (flag as inferred)"
+    },
+    {
+      "field": "port_of_loading",
+      "source": "lc",
+      "tag": "44E"
+    },
+    {
+      "field": "port_of_discharge_country",
+      "source": "lc",
+      "tag": "44F"
+    },
+    {
+      "field": "country_of_origin",
+      "source": "lc",
+      "tag": "45A/46A",
+      "path": "45A_goods.origin"
+    },
+    {
+      "field": "mode_of_shipment",
+      "source": "computed",
+      "rule": "SEA if 46A requires bill of lading / 44E is a seaport; AIR if air waybill"
+    },
+    {
+      "field": "expected_shipment_date",
+      "source": "lc",
+      "tag": "44C",
+      "note": "latest shipment date; exporter may set earlier"
+    },
+    {
+      "field": "licence_details",
+      "source": "inferred",
+      "default": "Not applicable"
+    },
+    {
+      "field": "advance_payment",
+      "source": "profile",
+      "path": "advance_received_usd",
+      "default": 0
+    },
+    {
+      "field": "end_use",
+      "source": "computed",
+      "rule": "'Purchase of raw materials, manufacturing and packing of {goods} for export under LC {20}'"
+    },
+    {
+      "field": "credit_account_no",
+      "source": "profile",
+      "path": "pc_credit_account_no"
+    },
+    {
+      "field": "interest_equalisation",
+      "source": "inferred",
+      "default": "Yes",
+      "note": "MSME exporters; confirm the scheme is in force on the date of application"
+    },
+    {
+      "field": "charges_debit_account",
+      "source": "profile",
+      "path": "current_account_no"
+    },
+    {
+      "field": "declaration_e_choice",
+      "source": "computed",
+      "rule": "LC or confirmed order uploaded -> keep 'export order copy enclosed', strike the 30-day option"
+    },
+    {
+      "field": "company_name_stamp",
+      "source": "profile",
+      "path": "legal_name"
+    },
+    {
+      "field": "authorised_signatory",
+      "source": "profile",
+      "path": "authorised_signatory",
+      "note": "wet/e-signature by exporter; never auto-signed"
+    }
+  ],
+  "enclosures": [
+    {
+      "doc": "Export LC copy (or confirmed export order)",
+      "source": "uploaded"
+    },
+    {
+      "doc": "Proforma invoice",
+      "source": "uploaded / generated"
+    },
+    {
+      "doc": "IEC certificate",
+      "source": "profile vault"
+    },
+    {
+      "doc": "KYC: PAN, GST, Udyam, board resolution for signatory",
+      "source": "profile vault"
+    },
+    {
+      "doc": "ECGC: bank's WTPC cover, or exporter's policy if required by sanction",
+      "source": "bank-side / profile"
+    },
+    {
+      "doc": "Sanction letter reference (PC limit must already be sanctioned)",
+      "source": "profile"
+    }
+  ]
+}

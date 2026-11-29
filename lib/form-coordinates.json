@@ -1,0 +1,11 @@
+{
+ "unit":"points, top-left baseline", "date":{"x":438.5,"top":99.5,"width":16.2,"height":15},
+ "fields":{
+ "branch":[0,28,165,96,1],"account_no":[0,84,194,145,1],"iec_no":[0,177,212,144,1],"lei_no":[0,164,230,145,1],"dgft_uin":[0,191,248,144,1],
+ "exporter_name":[0,54,276,314,1],"exporter_address":[0,28,294,134,1],"currency_and_amount":[0,231,364,330,2],"importer_name_address":[0,231,387,330,2],
+ "importer_lei":[0,231,420,330,1],"invoice_no_date":[0,231,447,330,1],"invoice_value_incoterms":[0,231,474,330,1],"goods_description":[0,231,497,330,2],
+ "hs_code":[0,231,530,330,1],"port_of_loading":[0,231,557,330,1],"port_of_discharge_country":[0,231,584,330,1],"country_of_origin":[0,231,611,330,1],
+ "mode_of_shipment":[0,231,638,330,1],"expected_shipment_date":[0,231,665,330,1],"licence_details":[0,231,692,330,1],"advance_payment":[0,231,719,330,1],
+ "end_use":[0,231,741,330,2],"credit_account_no":[0,231,774,330,1],"charges_debit_account":[1,438,693,124,1],"company_name_stamp":[1,388,798,177,1]},
+ "interest":{"yes":[246,800],"no":[284,800]},"strike":[[44,459,572,459],[44,471,146,471]]
+}
