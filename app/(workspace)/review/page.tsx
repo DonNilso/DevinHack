@@ -1,20 +1,13 @@
 import Link from "next/link";
 import { Action } from "@/components/action";
-import { checked, requireRole } from "@/lib/db";
+import { requireRole } from "@/lib/db";
+import { getReviewQueueData } from "@/lib/cache";
 import { displayOrder } from "@/lib/orders";
 import { label } from "@/lib/utils";
 import { decide } from "./actions";
 export default async function Review() {
-  const { client } = await requireRole("analyst");
-  const rows = checked(
-    await client
-      .from("reviews")
-      .select("*, orders!inner(*)")
-      .eq("status", "pending")
-      .eq("orders.status", "in_review")
-      .in("orders.risk_level", ["medium", "high"])
-      .order("created_at"),
-  );
+  await requireRole("analyst");
+  const rows = await getReviewQueueData();
   return (
     <>
       <p className="eyebrow">ANALYST DESK</p>

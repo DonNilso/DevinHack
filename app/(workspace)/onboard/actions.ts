@@ -9,6 +9,7 @@ import { evaluate } from "@/lib/ai";
 import { screen } from "@/lib/providers";
 import type { Result } from "@/components/action";
 import { requireDemoWrites } from "@/lib/demo-policy";
+import { invalidateWorkspaceCache } from "@/lib/cache";
 export async function identity(_: Result, data: FormData): Promise<Result> {
   try {
     requireDemoWrites();
@@ -26,6 +27,7 @@ export async function identity(_: Result, data: FormData): Promise<Result> {
           .from("exporters")
           .insert({ ...entered, owner_id: user.id }),
       );
+      invalidateWorkspaceCache();
     } else {
       const checks = identityChecks(current, entered);
       if (Object.values(checks).includes("mismatch"))
@@ -100,11 +102,13 @@ export async function runChecks(_: Result, data: FormData): Promise<Result> {
         .select("id")
         .single(),
     );
-    if (result.result !== "clear")
+    if (result.result !== "clear") {
+      invalidateWorkspaceCache();
       return {
         error:
           "Potential sanctions match. Screening recorded; no new limit was issued.",
       };
+    }
     const score = await evaluate(
       z.object({
         score: z.int().min(0).max(1000),
@@ -132,6 +136,7 @@ export async function runChecks(_: Result, data: FormData): Promise<Result> {
         .select("id")
         .single(),
     );
+    invalidateWorkspaceCache();
   } catch (e) {
     return failure(e);
   }

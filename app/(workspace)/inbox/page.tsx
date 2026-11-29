@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { session, checked } from "@/lib/db";
+import { session } from "@/lib/db";
+import { getInboxData } from "@/lib/cache";
 import { displayOrder } from "@/lib/orders";
 import { label, cash } from "@/lib/utils";
 import { Action } from "@/components/action";
@@ -10,54 +11,18 @@ export default async function Inbox({
 }: {
   searchParams: Promise<{ order?: string }>;
 }) {
-  const [{ client, role }, { order: selected }] = await Promise.all([
+  const [{ role }, { order: selected }] = await Promise.all([
     session(),
     searchParams,
   ]);
-  const orders =
-      checked(
-        await client
-          .from("orders")
-          .select("*")
-          .order("created_at", { ascending: false }),
-      ) ?? [],
-    o = selected ? orders.find((v) => v.id === selected) : orders[0];
-  const [messagesRes, appsRes, recRes] = o
-    ? await Promise.all([
-        client
-          .from("messages")
-          .select("*")
-          .eq("order_id", o.id)
-          .order("created_at"),
-        client.from("applications").select("*").eq("order_id", o.id),
-        client
-          .from("recommendations")
-          .select("checklist")
-          .eq("order_id", o.id)
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle(),
-      ])
-    : [
-        { data: [], error: null },
-        { data: [], error: null },
-        { data: null, error: null },
-      ];
-  const messages = checked(messagesRes) ?? [],
-    apps = checked(appsRes) ?? [],
-    rec = checked(recRes);
-  const quotes = apps.length
-    ? (checked(
-        await client
-          .from("quotes")
-          .select("*")
-          .in(
-            "application_id",
-            apps.map((a) => a.id),
-          )
-          .order("created_at", { ascending: false }),
-      ) ?? [])
-    : [];
+  const {
+    orders,
+    order: o,
+    messages,
+    apps,
+    rec,
+    quotes,
+  } = await getInboxData(selected ?? null);
   const missing: Array<{ document: string }> = Array.isArray(rec?.checklist)
     ? rec.checklist.filter(
         (entry: { present?: boolean; document?: string }) =>
