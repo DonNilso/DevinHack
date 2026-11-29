@@ -4,7 +4,7 @@ import { evaluate } from "./ai";
 import { invalidateWorkspaceCache } from "./cache";
 import { admin, checked } from "./db";
 import { stableId } from "./ids";
-import { bankRecipient, sendImessage } from "./delivery";
+import { bankRecipient, replyToImessage } from "./delivery";
 import { runImessageAssistant } from "./imessage-agent";
 export const appReference = (s: string) =>
   s.match(/\[TP:([0-9a-f-]{36})\]/i)?.[1]?.toLowerCase();
@@ -179,7 +179,8 @@ export async function exporterReply(payload: unknown) {
         id: z.string(),
         conversation_id: z.string(),
         direction: z.literal("inbound"),
-        remote_number: z.string().nullable(),
+        remote_number: z.string().nullable().optional(),
+        sender_number: z.string().nullable().optional(),
         content: z.string().nullable(),
         is_group: z.boolean().optional().default(false),
         reply_to_message_id: z.string().nullable().optional(),
@@ -187,7 +188,7 @@ export async function exporterReply(payload: unknown) {
     })
     .parse(e.data);
   if (m.is_group) return "Unmatched group";
-  if (!m.remote_number) return "Missing sender";
+  const sender = m.remote_number ?? m.sender_number ?? "";
 
   const service = admin();
   const inboundId = stableId("inbound-imessage", m.id);
@@ -209,10 +210,12 @@ export async function exporterReply(payload: unknown) {
     .select("order_id,parsed,external_id")
     .eq("channel", "imessage")
     .eq("direction", "outbound")
-    .contains("parsed", {
-      conversation_id: m.conversation_id,
-      recipient: m.remote_number,
-    });
+    .contains(
+      "parsed",
+      sender
+        ? { conversation_id: m.conversation_id, recipient: sender }
+        : { conversation_id: m.conversation_id },
+    );
   if (m.reply_to_message_id)
     query = query.eq("external_id", m.reply_to_message_id);
   const ref = m.content?.match(/TP:([0-9a-f-]{36})/i)?.[1];
@@ -243,7 +246,7 @@ export async function exporterReply(payload: unknown) {
       {
         message: m.content ?? "[Media message]",
         conversationId: m.conversation_id,
-        remoteNumber: m.remote_number,
+        remoteNumber: sender,
         inboundExternalId: m.id,
         linkedOrderId,
       },
@@ -278,7 +281,7 @@ export async function exporterReply(payload: unknown) {
             external_id: m.id,
             parsed: {
               conversation_id: m.conversation_id,
-              sender: m.remote_number,
+              sender,
               general_chat: isGeneralChat,
               reply_text: replyText,
               edits_made: editsMade,
@@ -290,7 +293,11 @@ export async function exporterReply(payload: unknown) {
     }
   }
 
-  const sent = await sendImessage(m.remote_number, replyText, `reply-${m.id}`);
+  const sent = await replyToImessage({
+    conversationId: m.conversation_id,
+    body: replyText,
+    idempotencyKey: `reply-${m.id}`,
+  });
 
   if (targetOrderId) {
     checked(
@@ -306,7 +313,7 @@ export async function exporterReply(payload: unknown) {
           external_id: sent.id,
           parsed: {
             conversation_id: sent.conversation_id,
-            recipient: sent.phone,
+            recipient: sender,
             in_reply_to: m.id,
             general_chat: isGeneralChat,
             edits_made: editsMade,

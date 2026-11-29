@@ -70,6 +70,44 @@ export async function mailPack(
     );
   return { subject, body, external_id: r.data.id };
 }
+export async function replyToImessage(params: {
+  conversationId: string;
+  body: string;
+  idempotencyKey: string;
+  agentIdentityId?: string | null;
+}) {
+  const text = params.body.trim().slice(0, 4000);
+  if (!text) throw new Error("iMessage text cannot be empty.");
+  const url = new URL("https://inkbox.ai/api/v1/imessage/messages");
+  const identityId =
+    params.agentIdentityId ?? process.env.INKBOX_AGENT_IDENTITY_ID;
+  if (identityId) url.searchParams.set("agent_identity_id", identityId);
+  const r = await fetch(url, {
+    method: "POST",
+    headers: {
+      "X-API-Key": env("INKBOX_API_KEY"),
+      "Content-Type": "application/json",
+      "Idempotency-Key": params.idempotencyKey,
+      Prefer: "idempotency-replay",
+    },
+    body: JSON.stringify({
+      conversation_id: params.conversationId,
+      text,
+    }),
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!r.ok) {
+    const detail = await r.text().catch(() => "");
+    throw new Error(
+      `iMessage reply not confirmed (Inkbox ${r.status}): ${detail.slice(0, 300)}`,
+    );
+  }
+  const raw = await r.json();
+  const v = z
+    .object({ id: z.string(), conversation_id: z.string() })
+    .parse(raw?.message ?? raw);
+  return { ...v, text };
+}
 export async function sendImessage(
   to: string,
   body: string,
