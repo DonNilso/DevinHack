@@ -78,6 +78,7 @@ export async function bankReply(email: unknown) {
   if (!["sent", "quoted"].includes(a.status)) {
     if (a.status === "draft")
       throw new Error("Application dispatch not yet recorded.");
+    invalidateWorkspaceCache();
     return "Thread updated";
   }
   const parsed = await evaluate(
