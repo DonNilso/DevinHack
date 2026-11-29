@@ -118,6 +118,7 @@ export function InboxView({
               className="tp-thread"
               aria-current={th.orderId === active.orderId ? "true" : undefined}
               onClick={() => {
+                if (th.orderId !== active.orderId) setDraft("");
                 setSelectedId(th.orderId);
                 setReadIds((prev) => ({ ...prev, [th.orderId]: true }));
               }}

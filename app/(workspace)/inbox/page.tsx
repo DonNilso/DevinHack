@@ -80,7 +80,7 @@ export default async function Inbox({
           .in("order_id", ids),
         client
           .from("applications")
-          .select("id,order_id,status,sent_at")
+          .select("id,order_id,status,sent_at,form_document_id")
           .in("order_id", ids),
       ])
     : [
@@ -111,27 +111,37 @@ export default async function Inbox({
 
     const items: InboxMessageItem[] = [];
 
-    // Initial LC upload entry
+    // Initial LC upload entry (only when an LC or contract PDF exists)
     const lcDoc = orderDocs.find((d) => d.kind === "lc" || d.kind === "contract");
-    const lcFileName =
-      lcDoc?.filename ??
-      `${(o.lc_number ?? o.reference ?? "document").replace(/[^\w.-]/g, "_")}.pdf`;
-    items.push({
-      id: `upload-${o.id}`,
-      day: fmtDay(o.created_at),
-      icon: "mail",
-      from: "You",
-      to: "to orders@sundaram.tradepassport.dev",
-      channel: "Email",
-      time: fmtTime(o.created_at),
-      body: `${buyerName.split(" ")[0]} LC attached.`,
-      files: [
-        {
-          name: lcFileName,
-          href: lcDoc ? `/api/document/${lcDoc.id}` : undefined,
-        },
-      ],
-    });
+    if (lcDoc) {
+      items.push({
+        id: `upload-${o.id}`,
+        day: fmtDay(o.created_at),
+        icon: "mail",
+        from: "You",
+        to: "to orders@sundaram.tradepassport.dev",
+        channel: "Email",
+        time: fmtTime(o.created_at),
+        body: `${buyerName.split(" ")[0]} LC attached.`,
+        files: [
+          {
+            name: lcDoc.filename,
+            href: `/api/document/${lcDoc.id}`,
+          },
+        ],
+      });
+    } else if (orderMsgs.length === 0) {
+      items.push({
+        id: `created-${o.id}`,
+        day: fmtDay(o.created_at),
+        icon: "msg",
+        from: "You",
+        to: "note",
+        channel: "Note",
+        time: fmtTime(o.created_at),
+        body: `Order for ${buyerName} entered manually.`,
+      });
+    }
 
     // Agent note from recommendation / screening
     if (rec?.rationale) {
@@ -158,12 +168,27 @@ export default async function Inbox({
             : "Email";
       const isAgent = m.sender_type === "agent";
       const isExporter = m.sender_type === "exporter";
+      const parsedObj =
+        m.parsed && typeof m.parsed === "object"
+          ? (m.parsed as Record<string, unknown>)
+          : null;
+      const msgAppId =
+        m.application_id ??
+        (typeof parsedObj?.application_id === "string"
+          ? parsedObj.application_id
+          : null);
+      const msgApp = msgAppId
+        ? allApps.find((a) => a.id === msgAppId)
+        : undefined;
+      const formDoc = msgApp?.form_document_id
+        ? orderDocs.find((d) => d.id === msgApp.form_document_id)
+        : undefined;
+      const appFiles = [formDoc, lcDoc]
+        .filter((d): d is NonNullable<typeof d> => Boolean(d))
+        .map((d) => ({ name: d.filename, href: `/api/document/${d.id}` }));
       const files: InboxAttachment[] | undefined =
-        m.application_id && m.direction === "outbound"
-          ? orderDocs.map((d) => ({
-              name: d.filename,
-              href: `/api/document/${d.id}`,
-            }))
+        msgAppId && m.direction === "outbound" && appFiles.length > 0
+          ? appFiles
           : undefined;
       items.push({
         id: m.id,
