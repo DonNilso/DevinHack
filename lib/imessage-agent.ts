@@ -52,8 +52,17 @@ type ToolHandlerContext = {
   exporter: Record<string, any>;
   touchedOrderIds: Set<string>;
   editsMade: string[];
+  sawUntrustedCorrespondence?: boolean;
   invalidateCache?: () => void;
 };
+
+const WRITE_TOOL_NAMES = new Set([
+  "update_order",
+  "create_order",
+  "update_exporter_profile",
+  "decide_quote",
+  "add_order_note",
+]);
 
 const getWorkspaceOverviewSchema = z.object({});
 
@@ -261,6 +270,12 @@ export async function executeAgentTool(
   rawInput: unknown,
   ctx: ToolHandlerContext,
 ): Promise<unknown> {
+  if (ctx.sawUntrustedCorrespondence && WRITE_TOOL_NAMES.has(name)) {
+    return {
+      error:
+        "Workspace writes are disabled in the same turn after reading external bank correspondence. Ask the user to confirm the edit in a follow-up message.",
+    };
+  }
   const { service, exporter } = ctx;
 
   switch (name) {
@@ -401,6 +416,10 @@ export async function executeAgentTool(
               .order("created_at", { ascending: false }),
           ) ?? [])
         : [];
+      const recentMessages = checked(messagesRes) ?? [];
+      if (recentMessages.some((m) => m.sender_type === "bank")) {
+        ctx.sawUntrustedCorrespondence = true;
+      }
       return {
         order: {
           ...order,
@@ -413,7 +432,7 @@ export async function executeAgentTool(
         applications: apps,
         quotes,
         recent_events: checked(eventsRes) ?? [],
-        recent_messages: checked(messagesRes) ?? [],
+        recent_messages: recentMessages,
       };
     }
 
@@ -483,6 +502,9 @@ export async function executeAgentTool(
             .order("created_at", { ascending: false })
             .limit(limit),
         ) ?? [];
+      if (messages.some((m) => m.sender_type === "bank")) {
+        ctx.sawUntrustedCorrespondence = true;
+      }
       return { messages };
     }
 
@@ -1019,6 +1041,9 @@ export async function runImessageAssistant(
       }
     : null;
 
+  const readOnlyTools = AGENT_TOOLS.filter(
+    (t) => !WRITE_TOOL_NAMES.has(t.name),
+  );
   const maxSteps = deps?.maxSteps ?? 8;
   let finalReply = "";
 
@@ -1027,7 +1052,11 @@ export async function runImessageAssistant(
       model: "claude-sonnet-5-5",
       max_tokens: 1600,
       system: SYSTEM_PROMPT,
-      tools: ctx ? AGENT_TOOLS : undefined,
+      tools: ctx
+        ? ctx.sawUntrustedCorrespondence
+          ? readOnlyTools
+          : AGENT_TOOLS
+        : undefined,
       messages,
     });
 
