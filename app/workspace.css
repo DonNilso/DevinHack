@@ -73,6 +73,8 @@ body {
 }
 
 .tp-app {
+  --tp-page-width: 1200px;
+  --tp-form-width: 880px;
   display: flex;
   height: 100dvh;
   background: var(--bg);
@@ -238,12 +240,19 @@ body {
   min-height: 0;
 }
 
+/* One page container for every workspace page: same padding, same
+   centered column, so titles and content line up from page to page. */
 .tp-body {
   padding: 28px 32px 48px;
   display: flex;
   flex-direction: column;
   gap: 24px;
   width: 100%;
+  max-width: calc(var(--tp-page-width) + 64px);
+  margin: 0 auto;
+}
+.tp-body > .card {
+  margin: 0;
 }
 
 .tp-body h1 {
