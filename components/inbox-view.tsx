@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Bot, FileText, Mail, MessageCircle, Send } from "lucide-react";
 import { useDemoReadOnly } from "@/components/action";
@@ -66,6 +66,8 @@ export function InboxView({
     selectedId ? { [selectedId]: true } : {},
   );
   const [draft, setDraft] = useState("");
+  const msgsRef = useRef<HTMLDivElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const [state, action, pending] = useActionState<InboxSendState, FormData>(
     async (prev, fd) => {
       const res = await sendInboxNote(prev, fd);
@@ -75,8 +77,20 @@ export function InboxView({
     {},
   );
 
+  useEffect(() => {
+    if (initialOrderId && threads.some((t) => t.orderId === initialOrderId)) {
+      setSelectedId(initialOrderId);
+      setReadIds((prev) => ({ ...prev, [initialOrderId]: true }));
+    }
+  }, [initialOrderId, threads]);
+
   const active =
     threads.find((t) => t.orderId === selectedId) ?? threads[0] ?? null;
+
+  useEffect(() => {
+    const el = msgsRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [active?.orderId, active?.messages.length]);
 
   if (!active) {
     return (
@@ -107,10 +121,7 @@ export function InboxView({
         {threads.map((th) => {
           const last = th.messages[th.messages.length - 1];
           const isUnread = th.unread && !readIds[th.orderId];
-          const chSummary =
-            last?.channel === "Email" && last.from !== "You"
-              ? "Email to Bandhan"
-              : (last?.channel ?? "Note");
+          const chSummary = last?.channel ?? "Note";
           return (
             <button
               key={th.orderId}
@@ -168,7 +179,7 @@ export function InboxView({
           </Link>
         </div>
 
-        <div className="tp-msgs">
+        <div className="tp-msgs" ref={msgsRef}>
           {active.messages.map((m) => {
             const showDay = m.day !== lastDay;
             lastDay = m.day;
@@ -226,7 +237,7 @@ export function InboxView({
           })}
         </div>
 
-        <form action={action} className="tp-composer">
+        <form ref={formRef} action={action} className="tp-composer">
           <input type="hidden" name="orderId" value={active.orderId} />
           <label htmlFor="inbox-reply" className="sr-only">
             Message
@@ -237,7 +248,15 @@ export function InboxView({
             rows={2}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder={`Message about ${active.buyerName.split(" ")[0]}…`}
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                e.preventDefault();
+                if (!pending && !readOnly && draft.trim()) {
+                  formRef.current?.requestSubmit();
+                }
+              }
+            }}
+            placeholder={`Add a note about ${active.buyerName.split(" ")[0]}…`}
             disabled={pending || readOnly}
           />
           <div className="cb">
@@ -252,7 +271,7 @@ export function InboxView({
                 ? state.error
                 : readOnly
                   ? "Demo is read-only (set DEMO_ALLOW_WRITES=true to post messages)"
-                  : "Replies go to you by iMessage and email"}
+                  : "Posts a workspace note on this order · ⌘Enter to send"}
             </span>
             <button
               className="tp-btn primary"
