@@ -128,7 +128,13 @@ export async function bankQuote(_: Result, f: FormData): Promise<Result> {
     if (terms.valid_until < new Date().toISOString().slice(0, 10))
       throw new Error("Quote validity is in the past.");
     checked(
-      await client.from("quotes").insert({ application_id: app.id, ...terms }),
+      await client.from("quotes").insert({
+        application_id: app.id,
+        bank_id: app.bank_id,
+        order_id: app.order_id,
+        currency: app.currency,
+        ...terms,
+      }),
     );
     const service = admin();
     checked(

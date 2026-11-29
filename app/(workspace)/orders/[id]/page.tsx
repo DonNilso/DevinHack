@@ -22,7 +22,7 @@ export default async function Order({
       .from("screenings")
       .select("*")
       .eq("order_id", id)
-      .order("created_at", { ascending: false }),
+      .order("checked_at", { ascending: false }),
   );
   return (
     <>

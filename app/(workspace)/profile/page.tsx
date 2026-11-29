@@ -14,7 +14,7 @@ export default async function Profile() {
       .from("screenings")
       .select("*")
       .eq("exporter_id", e.id)
-      .order("created_at", { ascending: false }),
+      .order("checked_at", { ascending: false }),
   );
   return (
     <>

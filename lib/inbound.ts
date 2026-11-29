@@ -107,6 +107,9 @@ export async function bankReply(email: unknown) {
         {
           id: stableId(id, "quote"),
           application_id: aid,
+          bank_id: a.bank_id,
+          order_id: a.order_id,
+          currency: a.currency,
           source_message_id: id,
           rate_pct,
           amount,
@@ -136,19 +139,16 @@ export async function bankReply(email: unknown) {
     await service.from("orders").select("status").eq("id", a.order_id).single(),
   )?.status;
   checked(
-    await service.from("order_events").upsert(
-      {
-        id: stableId(id, "reply"),
-        order_id: a.order_id,
-        from_status: complete ? "applied" : status,
-        to_status: status,
-        payload: {
-          action: complete ? "quote_received" : "bank_reply",
-          message_id: id,
-        },
+    await service.from("order_events").insert({
+      order_id: a.order_id,
+      event_type: complete ? "quote_received" : "bank_reply",
+      from_status: complete ? "applied" : status,
+      to_status: status,
+      payload: {
+        action: complete ? "quote_received" : "bank_reply",
+        message_id: id,
       },
-      { onConflict: "id", ignoreDuplicates: true },
-    ),
+    }),
   );
   checked(
     await service
@@ -220,16 +220,13 @@ export async function exporterReply(payload: unknown) {
     ),
   );
   checked(
-    await service.from("order_events").upsert(
-      {
-        id: stableId(id, "reply"),
-        order_id: ids[0],
-        from_status: o?.status,
-        to_status: o?.status,
-        payload: { action: "exporter_imessage", message_id: id },
-      },
-      { onConflict: "id", ignoreDuplicates: true },
-    ),
+    await service.from("order_events").insert({
+      order_id: ids[0],
+      event_type: "exporter_imessage",
+      from_status: o?.status,
+      to_status: o?.status,
+      payload: { action: "exporter_imessage", message_id: id },
+    }),
   );
   return "Reply recorded";
 }

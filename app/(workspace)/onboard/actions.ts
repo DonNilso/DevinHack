@@ -88,6 +88,7 @@ export async function runChecks(_: Result, data: FormData): Promise<Result> {
         exporter_id: exp.id,
         subject_type: "exporter",
         subject_name: exp.legal_name,
+        provider: "opensanctions",
         ...result,
       }),
     );

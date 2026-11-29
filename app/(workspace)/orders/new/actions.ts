@@ -115,6 +115,7 @@ async function screenOrder(id: unknown) {
         order_id: order.id,
         subject_type,
         subject_name,
+        provider: "opensanctions",
         result: s.result,
         matches: { sanctions: s.matches, leis },
       };

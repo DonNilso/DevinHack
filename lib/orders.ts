@@ -33,8 +33,12 @@ export async function event(
   payload: Record<string, unknown>,
 ) {
   checked(
-    await client
-      .from("order_events")
-      .insert({ order_id: id, from_status: from, to_status: to, payload }),
+    await client.from("order_events").insert({
+      order_id: id,
+      event_type: String(payload.action ?? "status_change"),
+      from_status: from,
+      to_status: to,
+      payload,
+    }),
   );
 }

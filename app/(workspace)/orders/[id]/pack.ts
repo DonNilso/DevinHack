@@ -288,11 +288,18 @@ export async function deliver(_: Result, f: FormData): Promise<Result> {
     );
     if (!logged) {
       const { user } = await session();
+      const profile = checked(
+        await client
+          .from("profiles")
+          .select("phone")
+          .eq("id", user.id)
+          .maybeSingle(),
+      );
       try {
         await notifyExporter(
           app.id,
           o.id,
-          exp.phone ?? (user.phone_confirmed_at ? user.phone : null),
+          profile?.phone ?? exp.phone ?? (user.phone_confirmed_at ? user.phone : null),
           `Your application for LC ${o.lc_number ?? o.id} was sent to ${bank.name}. Reference TP:${app.id}`,
         );
       } catch (e) {
