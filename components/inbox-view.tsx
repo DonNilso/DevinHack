@@ -77,7 +77,10 @@ export function InboxView({
     {},
   );
 
+  const prevInitialOrderIdRef = useRef(initialOrderId);
   useEffect(() => {
+    if (initialOrderId === prevInitialOrderIdRef.current) return;
+    prevInitialOrderIdRef.current = initialOrderId;
     if (initialOrderId && threads.some((t) => t.orderId === initialOrderId)) {
       setSelectedId(initialOrderId);
       setReadIds((prev) => ({ ...prev, [initialOrderId]: true }));
