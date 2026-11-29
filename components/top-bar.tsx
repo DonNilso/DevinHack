@@ -10,8 +10,7 @@ function crumbsFor(path: string): Array<[string, string?]> {
   if (path.startsWith("/orders/")) return [["Orders", "/"], ["Order"]];
   if (path.startsWith("/cash")) return [["Cash"]];
   if (path.startsWith("/inbox")) return [["Inbox"]];
-  if (path.startsWith("/profile") || path.startsWith("/onboard"))
-    return [["Profile"]];
+  if (path.startsWith("/profile")) return [["Profile"]];
   if (path.startsWith("/settings")) return [["Settings"]];
   return [["Orders"]];
 }

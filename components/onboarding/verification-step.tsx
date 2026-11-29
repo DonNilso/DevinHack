@@ -536,7 +536,7 @@ export function VerificationStep({
       )}
       <Nav
         onBack={pending ? undefined : () => go(2)}
-        finishLaterHref={preview ? null : "/profile"}
+        finishLaterHref={preview ? null : "/"}
         hint={blocked}
         next={
           <>
