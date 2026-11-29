@@ -209,6 +209,7 @@ export function PassportStep({ exporter: e, saved, go, preview }: StepProps) {
       )}
       <Nav
         onBack={() => go(3)}
+        finishLaterHref={null}
         hint={done ? "Next: add your first export order." : undefined}
         next={
           !done ? (

@@ -13,13 +13,13 @@ export default function Login() {
     {
       num: "01",
       title: "Onboarding",
-      badge: "In design · Team member",
-      badgeTone: "amber",
+      badge: "Live",
+      badgeTone: "green",
       description:
-        "Business identity verification, data source connections, sanctions screening, and cash-flow scoring. Currently being designed by a team member.",
+        "GSTN/DGFT/MCA pre-fill, KYC uploads, DPDP data consent, sanctions screening, and cash-flow scoring.",
       cta: "Open onboarding",
       next: "/onboard",
-      secondary: true,
+      secondary: false,
       Icon: UserCheck,
     },
     {

@@ -8,6 +8,7 @@ import { failure } from "@/lib/forms";
 import { evaluate } from "@/lib/ai";
 import { screen } from "@/lib/providers";
 import type { Result } from "@/components/action";
+import type { RemoveResult, UploadResult } from "@/components/onboarding/types";
 import { requireDemoWrites } from "@/lib/demo-policy";
 import { invalidateWorkspaceCache } from "@/lib/cache";
 export async function identity(_: Result, data: FormData): Promise<Result> {
@@ -83,15 +84,61 @@ async function checks(data: FormData, done: string): Promise<Result> {
       .min(1, "Enter beneficial owners.")
       .max(1000)
       .parse(data.get("owners") ?? exp.score_explanation?.owners);
-    const summaries = await Promise.all(
-      Object.values(connectors).map((c) => c.read(exp.id)),
+    const rawSignatory =
+      data.get("authorised_signatory") ??
+      exp.score_explanation?.authorised_signatory;
+    const authorised_signatory =
+      typeof rawSignatory === "string" && rawSignatory.trim()
+        ? rawSignatory.trim().slice(0, 200)
+        : undefined;
+    const rawChannels = data.get("notify_channels");
+    const allowedChannels = new Set(["imessage", "whatsapp", "email"]);
+    const notify_channels =
+      typeof rawChannels === "string"
+        ? rawChannels
+            .split(",")
+            .map((c) => c.trim())
+            .filter((c) => allowedChannels.has(c))
+        : Array.isArray(exp.score_explanation?.notify_channels)
+          ? exp.score_explanation.notify_channels
+          : undefined;
+    const service = admin();
+    const rawSummaries = await Promise.all(
+      Object.entries(connectors).map(async ([kind, c]) => {
+        const found = await c.read(exp.id);
+        if (found?.summary && Object.keys(found.summary).length) return found;
+        if (kind === "account_aggregator") {
+          const bankDoc = checked(
+            await service
+              .from("documents")
+              .select("id,storage_path")
+              .eq("exporter_id", exp.id)
+              .eq("kind", "bank_statement")
+              .order("created_at", { ascending: false })
+              .limit(1)
+              .maybeSingle(),
+          );
+          if (bankDoc) {
+            return {
+              kind,
+              provider: "bank_statement_pdf",
+              summary: {
+                source: "uploaded_bank_statement",
+                document_id: bankDoc.id,
+                storage_path: bankDoc.storage_path,
+              },
+            };
+          }
+        }
+        return found;
+      }),
     );
-    if (summaries.some((s) => !s?.summary || !Object.keys(s.summary).length))
+    if (rawSummaries.some((s) => !s?.summary || !Object.keys(s.summary).length))
       throw new Error(
         "All three source summaries are required before scoring.",
       );
+    const summaries = rawSummaries;
     const result = await screen(exp.legal_name);
-    const service = admin();
     checked(
       await service.from("screenings").insert({
         exporter_id: exp.id,
@@ -137,7 +184,12 @@ async function checks(data: FormData, done: string): Promise<Result> {
           ),
           credit_score: score.score,
           credit_limit: score.credit_limit_inr,
-          score_explanation: { ...score, owners },
+          score_explanation: {
+            ...score,
+            owners,
+            ...(authorised_signatory ? { authorised_signatory } : {}),
+            ...(notify_channels ? { notify_channels } : {}),
+          },
         })
         .eq("id", exp.id)
         .select("id")
@@ -148,4 +200,147 @@ async function checks(data: FormData, done: string): Promise<Result> {
     return failure(e);
   }
   redirect(done);
+}
+
+const EXTRACTABLE_KYC_SLOTS = new Set([
+  "gst_certificate",
+  "iec_certificate",
+  "udyam_certificate",
+]);
+
+const kycExtractSchema = z.object({
+  legal_name: z.string().optional(),
+  address: z.string().optional(),
+  pan: z.string().optional(),
+  gstin: z.string().optional(),
+  iec_code: z.string().optional(),
+  udyam_number: z.string().optional(),
+});
+
+export async function uploadDocument(form: FormData): Promise<UploadResult> {
+  try {
+    requireDemoWrites();
+    const exp = await myExporter();
+    if (!exp) {
+      return {
+        ok: false,
+        error: "Save your business details first before uploading files.",
+      };
+    }
+    const kind = z
+      .enum(["kyc", "bank_statement", "ecgc_cover"])
+      .parse(form.get("kind"));
+    const rawPrefix = String(form.get("prefix") ?? form.get("slot") ?? kind)
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]/g, "")
+      .slice(0, 40);
+    const prefix = rawPrefix || kind;
+    const pdf = form.get("file");
+    if (!(pdf instanceof File) || !pdf.size || pdf.size > 3 * 1024 * 1024) {
+      return { ok: false, error: "Select a PDF up to 3 MB." };
+    }
+    const bytes = Buffer.from(await pdf.arrayBuffer());
+    if (bytes.subarray(0, 5).toString() !== "%PDF-") {
+      return { ok: false, error: "The file is not a valid PDF." };
+    }
+    const bucket = "exporter-files";
+    const storagePath = `${exp.id}/onboarding/${prefix}_${crypto.randomUUID()}.pdf`;
+    const service = admin();
+    checked(
+      await service.storage
+        .from(bucket)
+        .upload(storagePath, bytes, { contentType: "application/pdf" }),
+    );
+    const docRow = checked(
+      await service
+        .from("documents")
+        .insert({
+          exporter_id: exp.id,
+          kind,
+          bucket,
+          storage_path: storagePath,
+        })
+        .select("id")
+        .single(),
+    );
+    const slot = String(form.get("slot") ?? "").toLowerCase();
+    let extracted: Record<string, string> | undefined;
+    if (
+      kind === "kyc" &&
+      EXTRACTABLE_KYC_SLOTS.has(slot) &&
+      process.env.ANTHROPIC_API_KEY?.trim()
+    ) {
+      try {
+        const parsed = await evaluate(
+          kycExtractSchema,
+          "Extract any Indian business registration identifiers (legal_name, address, pan, gstin, iec_code, udyam_number) explicitly present in this KYC certificate. Omit any field not clearly shown.",
+          { slot: prefix },
+          bytes,
+        );
+        const clean = Object.fromEntries(
+          Object.entries(parsed).filter(
+            ([, v]) => typeof v === "string" && v.trim().length > 0,
+          ),
+        ) as Record<string, string>;
+        if (Object.keys(clean).length) extracted = clean;
+      } catch {
+        // Upload succeeded; extraction is best-effort pre-fill.
+      }
+    }
+    invalidateWorkspaceCache();
+    return {
+      ok: true,
+      doc: {
+        name: pdf.name,
+        storagePath,
+        documentId: docRow?.id,
+      },
+      extracted,
+    };
+  } catch (e) {
+    const err = failure(e);
+    return { ok: false, error: err.error ?? "Upload failed." };
+  }
+}
+
+export async function removeDocument(
+  documentId: string,
+): Promise<RemoveResult> {
+  try {
+    requireDemoWrites();
+    const exp = await myExporter();
+    if (!exp) return { ok: false, error: "Business profile not found." };
+    const id = z.string().uuid().parse(documentId);
+    const service = admin();
+    const doc = checked(
+      await service
+        .from("documents")
+        .select("id,bucket,storage_path")
+        .eq("id", id)
+        .eq("exporter_id", exp.id)
+        .eq("bucket", "exporter-files")
+        .maybeSingle(),
+    );
+    if (!doc) return { ok: true };
+    if (doc.storage_path) {
+      const removed = await service.storage
+        .from(doc.bucket)
+        .remove([doc.storage_path]);
+      if (removed.error) {
+        return { ok: false, error: "Could not remove stored file." };
+      }
+    }
+    checked(
+      await service
+        .from("documents")
+        .delete()
+        .eq("id", doc.id)
+        .eq("exporter_id", exp.id),
+    );
+    invalidateWorkspaceCache();
+    return { ok: true };
+  } catch (e) {
+    const err = failure(e);
+    return { ok: false, error: err.error ?? "Could not remove document." };
+  }
 }

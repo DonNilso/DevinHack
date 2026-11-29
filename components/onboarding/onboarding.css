@@ -783,3 +783,317 @@
     margin-top: 24px;
   }
 }
+
+/* Thin progress bar & footer actions */
+.ob-bar {
+  height: 3px;
+  background: var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+.ob-bar > div {
+  height: 100%;
+  background: var(--ink);
+  transition: width 0.25s ease;
+}
+.ob-nav-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.ob-finish-later {
+  font-size: 13px;
+  color: var(--muted);
+  text-decoration: none;
+}
+.ob-finish-later:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+/* GSTIN lookup & provenance tags */
+.ob-lookup {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-bottom: 20px;
+  background: var(--softer, var(--bg));
+}
+.ob-lookup-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ob-lookup-input {
+  flex: 1 1 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ob-lookup-input label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.ob-lookup-msg {
+  margin: 10px 0 0;
+  font-size: 12px;
+}
+.ob-label-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ob-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+/* Reusable UploadRow */
+.ob-uploads {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.ob-uploads h2 {
+  margin: 0 0 4px;
+}
+.ob-section-lead {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.ob-upload-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.ob-upload-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+.ob-upload-row:first-child {
+  border-top: 0;
+}
+.ob-upload-copy {
+  min-width: 0;
+  flex: 1;
+}
+.ob-upload-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+  font-size: 13px;
+}
+.ob-upload-hint {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ob-upload-err {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+.ob-upload-actions {
+  flex: none;
+}
+.ob-upload-attached {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.ob-upload-name {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.ob-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: none;
+  border: 0;
+  padding: 2px 4px;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.ob-link-btn:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+/* Granular DPDP consent & Connect all */
+.ob-consent-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.ob-consent-head h2 {
+  margin: 0 0 4px;
+}
+.ob-consent-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ob-consent-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  cursor: pointer;
+}
+.ob-consent-item input {
+  margin-top: 3px;
+  flex: none;
+}
+.ob-consent-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.ob-consent-item p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.ob-consent-item p span {
+  color: var(--fg);
+  font-weight: 500;
+}
+.ob-sources-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 16px 0 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* People, signatory & notifications */
+.ob-person {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.ob-person:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.ob-person-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ob-radio {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.ob-person-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ob-kyc-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--green);
+}
+.ob-role-input {
+  width: 130px;
+  font-size: 12px;
+  padding: 3px 6px;
+}
+.ob-sign-panel {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.ob-sign-block h2,
+.ob-sign-block h3 {
+  margin: 0 0 10px;
+}
+.ob-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ob-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line2);
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 13px;
+  cursor: pointer;
+}
+.ob-chip small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.ob-chip-on {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--on-ink);
+}
+.ob-chip-on small {
+  color: inherit;
+  opacity: 0.75;
+}
+
+@media (max-width: 640px) {
+  .ob-upload-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

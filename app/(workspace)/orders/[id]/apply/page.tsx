@@ -230,7 +230,9 @@ export default async function ApplyPage({
         },
         {
           label: "Authorised signatory",
-          value: "R. Sundaram, Director",
+          value:
+            (exp?.score_explanation as { authorised_signatory?: string } | null)
+              ?.authorised_signatory || "R. Sundaram, Director",
           source: "sign",
           kind: "sign",
         },

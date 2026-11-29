@@ -8,6 +8,7 @@ import {
   Clock3,
   LoaderCircle,
 } from "lucide-react";
+import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import type { ReactNode } from "react";
 import type { Result } from "@/components/action";
@@ -63,20 +64,27 @@ export function Nav({
   onBack,
   next,
   hint,
+  finishLaterHref = "/profile",
 }: {
   onBack?: () => void;
   next: ReactNode;
   hint?: ReactNode;
+  finishLaterHref?: string | null;
 }) {
   return (
     <footer className="ob-nav">
-      {onBack ? (
-        <button type="button" className="button secondary" onClick={onBack}>
-          <ArrowLeft size={16} /> Back
-        </button>
-      ) : (
-        <span />
-      )}
+      <div className="ob-nav-left">
+        {onBack ? (
+          <button type="button" className="button secondary" onClick={onBack}>
+            <ArrowLeft size={16} /> Back
+          </button>
+        ) : null}
+        {finishLaterHref && (
+          <Link href={finishLaterHref} className="ob-finish-later">
+            Saved · Finish later
+          </Link>
+        )}
+      </div>
       <div className="ob-nav-next">
         {hint && <span className="ob-nav-hint">{hint}</span>}
         {next}

@@ -1,17 +1,11 @@
 "use client";
-import {
-  BookOpenCheck,
-  Eye,
-  Landmark,
-  Lock,
-  ReceiptText,
-  RotateCcw,
-  ShieldCheck,
-} from "lucide-react";
+import { BookOpenCheck, Landmark, ReceiptText, RotateCcw } from "lucide-react";
 import { parseSourceNotice, summaryRows } from "@/lib/onboarding";
 import { Heading, Nav, Next, Status, call } from "./ui";
+import { UploadRow } from "./upload-row";
 import {
   sourceKinds,
+  type ConsentKey,
   type Run,
   type SourceKind,
   type StepProps,
@@ -30,25 +24,69 @@ export const sourceInfo: Record<
   account_aggregator: {
     Icon: Landmark,
     name: "Business bank account",
-    via: "Through Account Aggregator",
-    provides: "A summary of money coming in and going out of your account.",
-    why: "Shows a bank that your business has steady cash flow.",
+    via: "Account Aggregator · Setu sandbox",
+    provides: "24-month summary of inflows, balances, EMIs and bounces.",
+    why: "Shows partner banks steady cash flow without sending paper statements.",
   },
   gst: {
     Icon: ReceiptText,
     name: "GST returns",
-    via: "From your GST filings",
-    provides: "Your reported sales and how regularly you file.",
-    why: "Confirms your turnover without sending paper returns.",
+    via: "GSTN · GSTR-1 & GSTR-3B",
+    provides: "Export turnover, HSN breakdown and on-time filing record.",
+    why: "Confirms export history without manual return uploads.",
   },
   accounting: {
     Icon: BookOpenCheck,
     name: "Accounting software",
-    via: "From your books of account",
-    provides: "What customers owe you and what you owe suppliers.",
-    why: "Helps estimate how much working capital an order needs.",
+    via: "Zoho Books or Tally",
+    provides: "Open receivables, payables and average days to get paid (DSO).",
+    why: "Pre-fills your buyers and helps size working capital per order.",
   },
 };
+
+const consentItems: Array<{
+  key: ConsentKey;
+  title: string;
+  required?: boolean;
+  reads: string;
+  purpose: string;
+  basis: string;
+}> = [
+  {
+    key: "account_aggregator",
+    title: "Bank statements via Account Aggregator",
+    required: true,
+    reads: "Read-only 24-month account summary via RBI-licensed AA (Setu).",
+    purpose: "Assess monthly cash flow, existing EMIs and repayment capacity.",
+    basis: "Explicit consent under DPDP Act, 2023 (read-only FIU pull).",
+  },
+  {
+    key: "gst",
+    title: "GST returns",
+    required: true,
+    reads: "GSTR-1 and GSTR-3B filing status and 12-month export turnover.",
+    purpose: "Verify export sales and filing discipline.",
+    basis: "Explicit consent under DPDP Act, 2023.",
+  },
+  {
+    key: "accounting",
+    title: "Invoices from Zoho Books or Tally",
+    required: true,
+    reads: "Export invoices, buyer names and open receivables.",
+    purpose:
+      "Pre-fill future applications and measure average collection days.",
+    basis: "Explicit consent under DPDP Act, 2023.",
+  },
+  {
+    key: "share_with_banks",
+    title: "Share profile with partner banks",
+    reads: "Your verified Trade Passport summary and attached documents.",
+    purpose:
+      "Submit packing-credit applications only when you confirm an order.",
+    basis: "Optional consent under DPDP Act, 2023.",
+  },
+];
+
 const explain = (error: string) =>
   /No seeded source summary/i.test(error)
     ? "No data is available for this source, so it was not connected."
@@ -61,13 +99,45 @@ export function SourcesStep({
   update,
   go,
   preview,
+  readOnly,
+  upload,
+  remove,
   run,
 }: StepProps & { run: Run }) {
-  const { sources, consent } = saved,
-    connected = sourceKinds.filter((k) => sources[k].status === "connected"),
+  const { sources, consents, uploads } = saved,
+    requiredConsent =
+      consents.account_aggregator && consents.gst && consents.accounting,
+    allConsents = consentItems.every((c) => consents[c.key]),
+    connected = sourceKinds.filter(
+      (k) =>
+        sources[k].status === "connected" ||
+        (k === "account_aggregator" && Boolean(uploads.bank_statement)),
+    ),
     busy = sourceKinds.some((k) => sources[k].status === "connecting"),
     left = sourceKinds.length - connected.length;
+
+  function toggleConsent(key: ConsentKey, checked: boolean) {
+    update((s) => {
+      const next = { ...s.consents, [key]: checked };
+      return {
+        consents: next,
+        consent: next.account_aggregator && next.gst && next.accounting,
+      };
+    });
+  }
+
+  function acceptAllConsents() {
+    const next = {
+      account_aggregator: true,
+      gst: true,
+      accounting: true,
+      share_with_banks: true,
+    };
+    update({ consents: next, consent: true });
+  }
+
   async function connect(kind: SourceKind) {
+    if (!consents[kind]) return;
     const set = (state: (typeof sources)[SourceKind]) =>
       update((s) => ({ sources: { ...s.sources, [kind]: state } }));
     set({ status: "connecting" });
@@ -88,11 +158,19 @@ export function SourcesStep({
           : { status: "connected", note: result.notice },
     );
   }
+
+  async function connectAll() {
+    const pendingKinds = sourceKinds.filter(
+      (k) => consents[k] && sources[k].status !== "connected",
+    );
+    await Promise.all(pendingKinds.map((k) => connect(k)));
+  }
+
   return (
     <>
-      <Heading title="Connect your financial data">
-        Banks ask for the same proof again and again. Connect these three
-        sources once and we will reuse them for every application.
+      <Heading title="Consent & financial data">
+        Approve what we may read under the DPDP Act, then connect your three
+        sources once so every future application fills itself in.
       </Heading>
       <p className="ob-demo">
         <strong>{preview ? "Synthetic preview data" : "Demo data"}</strong>
@@ -100,42 +178,67 @@ export function SourcesStep({
           ? "These connections return made-up sample summaries. No bank, GST or accounting system is contacted."
           : "These connections read sample summaries stored for this demo business. They are not live bank, GST or accounting feeds."}
       </p>
+
       <div className="ob-consent">
-        <ul>
-          <li>
-            <Eye size={16} aria-hidden />
-            <span>
-              <strong>Read-only.</strong> We can view summaries. We can never
-              move money or change your records.
-            </span>
-          </li>
-          <li>
-            <Lock size={16} aria-hidden />
-            <span>
-              <strong>Private.</strong> Your data is used only to prepare your
-              own financing applications.
-            </span>
-          </li>
-          <li>
-            <ShieldCheck size={16} aria-hidden />
-            <span>
-              <strong>Your decision.</strong> Nothing is sent to a bank until
-              you confirm an application.
-            </span>
-          </li>
-        </ul>
-        <label className="ob-check">
-          <input
-            type="checkbox"
-            checked={consent}
-            onChange={(e) => update({ consent: e.target.checked })}
-          />
-          <span>
-            I agree to share read-only summaries of these sources with Trade
-            Passport to prepare my financing applications.
-          </span>
-        </label>
+        <div className="ob-consent-head">
+          <div>
+            <h2>Data access consent</h2>
+            <p className="ob-section-lead">
+              Read-only access under the Digital Personal Data Protection (DPDP)
+              Act. You can revoke any consent at any time in Profile.
+            </p>
+          </div>
+          {!allConsents && (
+            <button
+              type="button"
+              className="button secondary"
+              onClick={acceptAllConsents}
+            >
+              Accept all
+            </button>
+          )}
+        </div>
+        <div className="ob-consent-list">
+          {consentItems.map((item) => (
+            <label key={item.key} className="ob-consent-item">
+              <input
+                type="checkbox"
+                checked={consents[item.key]}
+                onChange={(e) => toggleConsent(item.key, e.target.checked)}
+              />
+              <div>
+                <div className="ob-consent-title">
+                  <strong>{item.title}</strong>
+                  <span className="ob-tag">
+                    {item.required ? "required" : "optional"}
+                  </span>
+                </div>
+                <p>
+                  <span>Reads:</span> {item.reads} <span>Used for:</span>{" "}
+                  {item.purpose} <span>Basis:</span> {item.basis}
+                </p>
+              </div>
+            </label>
+          ))}
+        </div>
       </div>
+
+      <div className="ob-sources-bar">
+        <span>
+          {connected.length} of {sourceKinds.length} sources connected
+        </span>
+        {left > 0 && (
+          <button
+            type="button"
+            className="button ob-primary"
+            disabled={!requiredConsent || busy}
+            onClick={connectAll}
+          >
+            {busy ? "Connecting…" : "Connect all"}
+          </button>
+        )}
+      </div>
+
       <div className="ob-sources">
         {sourceKinds.map((kind) => {
           const { Icon, name, via, provides, why } = sourceInfo[kind],
@@ -152,7 +255,7 @@ export function SourcesStep({
                   <Status tone="blue">Connecting…</Status>
                 ) : s.status === "failed" ? (
                   <Status tone="red">Not connected</Status>
-                ) : consent ? (
+                ) : consents[kind] ? (
                   <Status tone="grey">Not connected</Status>
                 ) : (
                   <Status tone="amber">Needs your consent</Status>
@@ -195,7 +298,7 @@ export function SourcesStep({
                 <button
                   type="button"
                   className={`button ${s.status === "failed" ? "secondary" : ""}`}
-                  disabled={!consent || s.status === "connecting"}
+                  disabled={!consents[kind] || s.status === "connecting"}
                   onClick={() => connect(kind)}
                 >
                   {s.status === "failed" ? (
@@ -213,17 +316,52 @@ export function SourcesStep({
           );
         })}
       </div>
+
+      <section className="ob-uploads" aria-label="Bank statement fallback">
+        <h2>Bank statement fallback</h2>
+        <p className="ob-section-lead">
+          Only needed if your bank is not supported on Account Aggregator.
+        </p>
+        <div className="ob-upload-list">
+          <UploadRow
+            label="24 months of bank statements"
+            optional
+            hint="Combined PDF statement for your primary operating account."
+            docKind="bank_statement"
+            slot="bank_statement"
+            fileNamePrefix="bank_statement"
+            value={uploads.bank_statement}
+            onChange={(doc) =>
+              update((s) => {
+                const next = { ...s.uploads };
+                if (doc) next.bank_statement = doc;
+                else delete next.bank_statement;
+                return { uploads: next };
+              })
+            }
+            uploadAction={upload}
+            removeAction={remove}
+            preview={preview}
+            readOnly={readOnly}
+          />
+        </div>
+      </section>
+
       <Nav
         onBack={() => go(1)}
+        finishLaterHref={preview ? null : "/profile"}
         hint={
-          !consent
-            ? "Tick the consent box, then connect each source."
+          !requiredConsent
+            ? "Tick the required consent boxes, then connect each source."
             : left
               ? `Connect ${left} more ${left === 1 ? "source" : "sources"} to continue.`
               : undefined
         }
         next={
-          <Next disabled={!consent || !!left || busy} onClick={() => go(3)}>
+          <Next
+            disabled={!requiredConsent || !!left || busy}
+            onClick={() => go(3)}
+          >
             Continue
           </Next>
         }

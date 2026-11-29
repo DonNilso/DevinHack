@@ -9,6 +9,7 @@ import {
   parseSourceNotice,
   summaryRows,
 } from "../lib/onboarding";
+import { lookupCompanyByGstin, SUNDARAM_GSTIN } from "../lib/lookup";
 
 test("onboarding step numbers stay within the five-step journey", () => {
   assert.deepEqual(
@@ -73,4 +74,25 @@ test("ownership totals still flag shares just over 100%", () => {
       ["50", "50.0000002"].map((share) => ({ name: "x", share })),
     ) > 100,
   );
+});
+test("GSTIN lookup pre-fills Sundaram details, provenance tags, and MCA people", () => {
+  const hit = lookupCompanyByGstin(SUNDARAM_GSTIN.toLowerCase());
+  assert.equal(hit.ok, true);
+  if (hit.ok) {
+    assert.equal(hit.matchedRegistry, true);
+    assert.equal(hit.fields.pan, "AAKCS4821R");
+    assert.equal(hit.sources.legal_name, "GSTN");
+    assert.equal(hit.sources.iec_code, "DGFT");
+    assert.equal(hit.sources.udyam_number, "UDYAM");
+    assert.equal(hit.people.length, 2);
+  }
+  const derived = lookupCompanyByGstin("27AAACB1234C1Z5");
+  assert.equal(derived.ok, true);
+  if (derived.ok) {
+    assert.equal(derived.matchedRegistry, false);
+    assert.equal(derived.fields.pan, "AAACB1234C");
+    assert.equal(derived.fields.iec_code, "AAACB1234C");
+  }
+  const bad = lookupCompanyByGstin("not-a-gstin");
+  assert.equal(bad.ok, false);
 });
