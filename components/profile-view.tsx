@@ -61,36 +61,49 @@ export function ProfileView({
   const [connecting, setConnecting] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  const aa = byKind.account_aggregator?.summary ?? {};
-  const gst = byKind.gst?.summary ?? {};
-  const zoho = byKind.accounting?.summary ?? {};
+  const aa = byKind.account_aggregator?.summary ?? null;
+  const gst = byKind.gst?.summary ?? null;
+  const zoho = byKind.accounting?.summary ?? null;
 
   const sourceList: Array<{
     key: SourceKey;
     name: string;
     via: string;
     facts: string;
+    available: boolean;
     Icon: typeof Landmark;
   }> = [
     {
       key: "account_aggregator",
       name: "Bank statements",
       via: "Account Aggregator · Setu sandbox",
-      facts: `${aa.months ?? 24} months · ${aa.accounts ?? 1} account`,
+      facts:
+        aa && aa.months != null
+          ? `${aa.months} months · ${aa.accounts ?? 1} account`
+          : "Connected",
+      available: Boolean(byKind.account_aggregator && aa),
       Icon: Landmark,
     },
     {
       key: "gst",
       name: "GST returns",
-      via: `GSTN · GSTIN ${exporter.gstin ?? gst.gstin ?? "—"}`,
-      facts: `${gst.filings_total ?? 24} filings`,
+      via: `GSTN · GSTIN ${exporter.gstin ?? gst?.gstin ?? "—"}`,
+      facts:
+        gst && gst.filings_total != null
+          ? `${gst.filings_total} filings`
+          : "Connected",
+      available: Boolean(byKind.gst && gst),
       Icon: ReceiptText,
     },
     {
       key: "accounting",
       name: "Accounting",
       via: "Zoho Books sandbox",
-      facts: `${zoho.invoices_12m ?? zoho.invoice_count ?? 142} invoices in 12 months`,
+      facts:
+        zoho && (zoho.invoices_12m ?? zoho.invoice_count) != null
+          ? `${zoho.invoices_12m ?? zoho.invoice_count} invoices in 12 months`
+          : "Connected",
+      available: Boolean(byKind.accounting && zoho),
       Icon: BookOpen,
     },
   ];
@@ -104,14 +117,26 @@ export function ProfileView({
   }
 
   function handleConnect(target: SourceKey | "all") {
+    const keys: SourceKey[] =
+      target === "all"
+        ? ["account_aggregator", "gst", "accounting"]
+        : [target];
+    const availableKeys = keys.filter(
+      (k) => sourceList.find((s) => s.key === k)?.available,
+    );
+    if (availableKeys.length === 0) {
+      showToast("Source data not available yet");
+      return;
+    }
     setConnecting(target);
     setTimeout(() => {
       setConnected((prev) => {
-        const next =
-          target === "all"
-            ? { account_aggregator: true, gst: true, accounting: true }
-            : { ...prev, [target]: true };
-        if (Object.values(next).every(Boolean)) {
+        const next = { ...prev };
+        for (const k of availableKeys) next[k] = true;
+        if (
+          Object.values(next).every(Boolean) &&
+          exporter.credit_limit != null
+        ) {
           showToast(
             `Limit ready: ${fmtInrLakh(exporter.credit_limit)} at score ${exporter.credit_score ?? "—"}`,
           );
@@ -123,18 +148,17 @@ export function ProfileView({
   }
 
   const location =
-    [exporter.city, exporter.state].filter(Boolean).join(", ") ||
-    "Tiruppur, Tamil Nadu";
+    [exporter.city, exporter.state].filter(Boolean).join(", ") || "—";
   const sanctionsClear = exporter.sanctions_status === "clear";
-  const drivers = exporter.score_explanation?.drivers ?? [
-    { factor: "Export inflows", detail: "₹41L/month, 0 bounced", impact: "+" },
-    { factor: "GST discipline", detail: "23 of 24 on time", impact: "+" },
-    {
-      factor: "Receivables",
-      detail: "68 days, above sector median",
-      impact: "-",
-    },
-  ];
+  const drivers: Array<{ factor: string; detail: string; impact: string }> =
+    exporter.score_explanation?.drivers &&
+    exporter.score_explanation.drivers.length > 0
+      ? exporter.score_explanation.drivers
+      : (exporter.score_explanation?.reasons ?? []).map((r, i) => ({
+          factor: `Factor ${i + 1}`,
+          detail: r,
+          impact: "+",
+        }));
 
   const factItems: Array<{
     k: string;
@@ -144,38 +168,53 @@ export function ProfileView({
   }> = [
     {
       k: "Avg monthly inflow",
-      v: fmtInrLakh(aa.avg_monthly_inflow_inr ?? 4100000),
-      s: `${aa.bounced_cheques ?? 0} bounced payments`,
+      v: aa ? fmtInrLakh(aa.avg_monthly_inflow_inr) : "—",
+      s:
+        aa && aa.bounced_cheques != null
+          ? `${aa.bounced_cheques} bounced payments`
+          : "Unavailable",
       src: "account_aggregator",
     },
     {
       k: "Export turnover",
-      v: fmtInrLakh(gst.export_turnover_12m_inr ?? 362000000),
-      s: "last 12 months",
+      v: gst ? fmtInrLakh(gst.export_turnover_12m_inr) : "—",
+      s: gst?.export_turnover_12m_inr != null ? "last 12 months" : "Unavailable",
       src: "gst",
     },
     {
       k: "Existing EMIs",
-      v: fmtInrLakh(aa.existing_emi_inr ?? 180000),
-      s: "per month",
+      v: aa ? fmtInrLakh(aa.existing_emi_inr) : "—",
+      s: aa?.existing_emi_inr != null ? "per month" : "Unavailable",
       src: "account_aggregator",
     },
     {
       k: "GST filed on time",
-      v: `${gst.filings_on_time ?? 23} / ${gst.filings_total ?? 24}`,
-      s: "GSTR-3B",
+      v:
+        gst && gst.filings_on_time != null && gst.filings_total != null
+          ? `${gst.filings_on_time} / ${gst.filings_total}`
+          : "—",
+      s: gst?.filings_total != null ? "GSTR-3B" : "Unavailable",
       src: "gst",
     },
     {
       k: "Days to get paid",
-      v: String(zoho.dso_days ?? zoho.avg_dso_days ?? 68),
-      s: "above sector median",
+      v:
+        zoho && (zoho.dso_days ?? zoho.avg_dso_days) != null
+          ? String(zoho.dso_days ?? zoho.avg_dso_days)
+          : "—",
+      s:
+        zoho && (zoho.dso_days ?? zoho.avg_dso_days) != null
+          ? "average DSO"
+          : "Unavailable",
       src: "accounting",
     },
     {
       k: "Open receivables",
-      v: fmtInrLakh(zoho.open_receivables_inr ?? 7400000),
-      s: `${zoho.invoices_12m ?? zoho.invoice_count ?? 142} invoices, 12 months`,
+      v: zoho ? fmtInrLakh(zoho.open_receivables_inr) : "—",
+      s:
+        zoho && (zoho.invoices_12m ?? zoho.invoice_count) != null
+          ? `${zoho.invoices_12m ?? zoho.invoice_count} invoices, 12 months`
+          : "Unavailable",
       src: "accounting",
     },
   ];
