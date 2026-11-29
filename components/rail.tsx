@@ -1,10 +1,10 @@
 "use client";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
+import { ShipMark } from "@/components/brand";
 import {
   Columns3,
   Inbox,
-  Layers3,
   TrendingUp,
   UserRound,
 } from "lucide-react";
@@ -56,7 +56,7 @@ export function Rail({
   return (
     <nav className="tp-rail" aria-label="Sections">
       <Link href="/" className="tp-mark" aria-label="Tradepassport">
-        <Layers3 size={20} strokeWidth={1.75} />
+        <ShipMark size={34} />
       </Link>
       {items.map(({ url, name, Icon, badge, active }) => (
         <Link
