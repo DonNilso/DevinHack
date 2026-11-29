@@ -555,19 +555,33 @@ export async function executeAgentTool(
         efPatch.expected_payment_date = input.expected_payment_date;
       }
       if (Object.keys(efPatch).length) {
-        const activeApps =
-          checked(
-            await service
-              .from("applications")
-              .select("id,status")
-              .eq("order_id", order.id)
-              .in("status", ["draft", "sent", "quoted", "accepted"]),
-          ) ?? [];
-        if (activeApps.length) {
+        const knownLcKeys = new Set(Object.keys(lcSchema.shape));
+        const unknownKeys = Object.keys(efPatch).filter(
+          (k) => !knownLcKeys.has(k),
+        );
+        if (unknownKeys.length) {
           return {
-            error:
-              "LC fields cannot be edited after a bank application pack has been prepared or sent.",
+            error: `Unsupported LC field(s): ${unknownKeys.join(", ")}.`,
           };
+        }
+        const editsLockedPackFields = Object.keys(efPatch).some(
+          (k) => k !== "expected_payment_date",
+        );
+        if (editsLockedPackFields) {
+          const activeApps =
+            checked(
+              await service
+                .from("applications")
+                .select("id,status")
+                .eq("order_id", order.id)
+                .in("status", ["draft", "sent", "quoted", "accepted"]),
+            ) ?? [];
+          if (activeApps.length) {
+            return {
+              error:
+                "LC fields cannot be edited after a bank application pack has been prepared or sent.",
+            };
+          }
         }
         const merged = {
           ...(order.extracted_fields ?? {}),
