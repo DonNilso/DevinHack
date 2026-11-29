@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useEffect, useState } from "react";
-import { Check, FileText, Send } from "lucide-react";
+import { Check, Download, FileText, Send } from "lucide-react";
 import { useDemoReadOnly } from "@/components/action";
 import {
   signAndSend,
@@ -53,24 +53,20 @@ export function ApplyView({
   const readOnly = useDemoReadOnly();
   const [step, setStep] = useState(alreadySent ? steps.length : 0);
   const [ie, setIe] = useState(alreadySent);
-  const [toast, setToast] = useState<string | null>(null);
   const [state, action, pending] = useActionState<ApplyActionState, FormData>(
     signAndSend,
-    alreadySent
-      ? { ok: true, formDocId: initialFormDocId ?? undefined }
-      : {},
+    alreadySent ? { ok: true, formDocId: initialFormDocId ?? undefined } : {},
   );
 
   const sent = alreadySent || Boolean(state.ok);
   const formDocId = state.formDocId ?? initialFormDocId;
+  const pdfHref = formDocId
+    ? `/api/document/${formDocId}`
+    : `/api/orders/${orderId}/application?ie=${ie ? 1 : 0}`;
   const totalFields = sections.reduce((n, s) => n + s.fields.length, 0);
   const ready = step >= steps.length;
   const filledCount =
-    step >= 5
-      ? totalFields
-      : step >= 4
-        ? Math.round(totalFields * 0.55)
-        : 0;
+    step >= 5 ? totalFields : step >= 4 ? Math.round(totalFields * 0.55) : 0;
 
   useEffect(() => {
     if (alreadySent) return;
@@ -97,11 +93,6 @@ export function ApplyView({
       clearTimeout(timer);
     };
   }, [alreadySent, steps.length]);
-
-  function showToast(msg: string) {
-    setToast(msg);
-    setTimeout(() => setToast(null), 2400);
-  }
 
   let fieldIdx = 0;
 
@@ -175,30 +166,25 @@ export function ApplyView({
                 Bandhan Bank · Annexure 3, rev. 21.09.2024 · Tiruppur branch
               </span>
             </div>
-            {formDocId ? (
+            <div style={{ display: "flex", gap: 8 }}>
               <a
                 className="tp-btn"
-                href={`/api/document/${formDocId}`}
+                href={pdfHref}
                 target="_blank"
                 rel="noreferrer"
               >
                 <FileText size={15} />
                 Preview PDF
               </a>
-            ) : (
-              <button
-                type="button"
+              <a
                 className="tp-btn"
-                onClick={() =>
-                  showToast(
-                    "PDF is generated on Bandhan's Annexure 3 form when you send",
-                  )
-                }
+                href={`${pdfHref}${pdfHref.includes("?") ? "&" : "?"}download`}
+                download
               >
-                <FileText size={15} />
-                Preview PDF
-              </button>
-            )}
+                <Download size={15} />
+                Download PDF
+              </a>
+            </div>
           </div>
 
           {sent && (
@@ -299,8 +285,6 @@ export function ApplyView({
           )}
         </div>
       </div>
-
-      {toast && <div className="tp-toast">{toast}</div>}
     </div>
   );
 }
