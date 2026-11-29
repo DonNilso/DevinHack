@@ -4,6 +4,7 @@ import { z } from "zod";
 import { admin, checked } from "@/lib/db";
 import { requireDemoWrites } from "@/lib/demo-policy";
 import { invalidateWorkspaceCache } from "@/lib/cache";
+import { bandhanDraft, bandhanFilename } from "@/lib/application-form";
 import { bankRecipient, mailPack, privatePdf } from "@/lib/delivery";
 import { failure } from "@/lib/forms";
 import { stableId } from "@/lib/ids";
@@ -57,37 +58,14 @@ export async function signAndSend(
         .maybeSingle(),
     );
 
-    const product = rec?.recommended_product;
-    if (!rec || !["packing_credit_inr", "pcfc"].includes(product)) {
+    const draft = bandhanDraft(o, exp, rec);
+    if (!draft) {
       return {
         error:
           "The Bandhan packing-credit form applies only to PCFC or INR packing credit.",
       };
     }
-
-    const opts = Array.isArray(rec.options)
-      ? (rec.options as Array<Record<string, unknown>>)
-      : [];
-    const opt = opts.find((x) => x.product === product) ?? opts[0];
-    const ccy = product === "packing_credit_inr" ? "INR" : (o.currency ?? "USD");
-    const fx =
-      ccy === (o.currency ?? "USD")
-        ? 1
-        : typeof opt?.fx_inr === "number" && opt.fx_inr > 0
-          ? opt.fx_inr
-          : 83.4;
-    const amount =
-      ccy === "INR"
-        ? typeof opt?.amount_inr === "number"
-          ? Math.round(opt.amount_inr)
-          : typeof opt?.max_amount === "number" && opt.currency === "INR"
-            ? Math.round(opt.max_amount)
-            : Math.round((Number(o.amount) || 0) * 0.75 * fx)
-        : typeof opt?.amount_usd === "number"
-          ? Math.round(opt.amount_usd)
-          : typeof opt?.max_amount === "number"
-            ? Math.round(opt.max_amount)
-            : Math.round((Number(o.amount) || 0) * 0.75);
+    const { product, ccy, amount } = draft;
 
     const origDoc = checked(
       await client
@@ -122,38 +100,7 @@ export async function signAndSend(
     let resolvedFormDocId = existingApp?.form_document_id ?? formDocId;
 
     if (!existingApp) {
-      const lcFields = (o.extracted_fields ?? {}) as Record<string, unknown>;
-      const bytes = await fillBandhan(
-        {
-          branch: "Bandhan Bank, Tiruppur",
-          account_no: "101800042731",
-          iec_no: exp.iec_code ?? "",
-          lei_no: exp.lei ?? "9845001SKE26TIRP0042",
-          dgft_uin: exp.dgft_uin ?? "N/A",
-          exporter_name: exp.legal_name,
-          exporter_address: exp.address ?? "Tiruppur, Tamil Nadu",
-          currency_and_amount: `${ccy} ${amount}`,
-          importer_name_address: `${o.buyer_name ?? "Buyer"}${o.buyer_country ? `, ${o.buyer_country}` : ""}`,
-          importer_lei: "Not available",
-          invoice_no_date: o.reference ?? o.lc_number ?? "",
-          invoice_value_incoterms: `${o.currency ?? "USD"} ${o.amount ?? 0} / ${o.incoterms ?? "CIF"}`,
-          goods_description: o.goods_description ?? "Export goods",
-          hs_code: String(lcFields.hs_code ?? "6109.10.00"),
-          port_of_loading: o.port_of_loading ?? "Chennai Seaport, India",
-          port_of_discharge_country:
-            o.port_of_discharge ?? "Hamburg, Germany",
-          country_of_origin: "India",
-          mode_of_shipment: "Sea",
-          expected_shipment_date: o.latest_shipment_date ?? "",
-          licence_details: "N/A",
-          advance_payment: `${o.currency ?? "USD"} 0`,
-          credit_account_no: "101800042731",
-          charges_debit_account: "101800042731",
-          company_name_stamp: exp.legal_name,
-          end_use: `Raw materials, manufacturing and packing for export under ${o.lc_number ?? o.reference ?? "export order"}`,
-        },
-        ieConfirmed,
-      );
+      const bytes = await fillBandhan(draft.values, ieConfirmed);
 
       const up = await service.storage
         .from(bucket)
@@ -169,7 +116,7 @@ export async function signAndSend(
           order_id: o.id,
           exporter_id: exp.id,
           kind: "bandhan_form",
-          filename: `bandhan-packing-credit-${o.reference ?? o.id.slice(0, 8)}.pdf`,
+          filename: bandhanFilename(o),
           bucket,
           storage_path: storagePath,
           mime_type: "application/pdf",

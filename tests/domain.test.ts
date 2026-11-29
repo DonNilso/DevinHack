@@ -3,6 +3,7 @@ import test from "node:test";
 import { PDFDocument } from "pdf-lib";
 import { readFile } from "node:fs/promises";
 import { fillBandhan } from "../lib/pdf";
+import { bandhanDraft, bandhanFilename } from "../lib/application-form";
 import { identityChecks, renewedKyc } from "../lib/identity";
 import { discrepancies, lcSchema } from "../lib/lc";
 import { riskFloor } from "../lib/risk";
@@ -196,5 +197,31 @@ test("the real two-page Bandhan template accepts specimen values without overflo
     false,
     date,
   );
+  assert.equal((await PDFDocument.load(pdf)).getPageCount(), 2);
+});
+test("the application PDF can be drafted from an order before it is sent", async () => {
+  const order = {
+      id: "0b6c1c0e-0000-4000-8000-000000000001",
+      currency: "USD",
+      amount: 61200,
+      reference: "PI/2026/014",
+      buyer_name: lc.buyer_name,
+    },
+    exp = { legal_name: name, iec_code: "AAKCS4821R" };
+  assert.equal(bandhanDraft(order, exp, null), null);
+  assert.equal(
+    bandhanDraft(order, exp, { recommended_product: "post_shipment" }),
+    null,
+  );
+  const draft = bandhanDraft(order, exp, {
+    recommended_product: "pcfc",
+    options: [{ product: "pcfc", amount_usd: 45900 }],
+  });
+  assert.equal(draft?.values.currency_and_amount, "USD 45900");
+  assert.equal(
+    bandhanFilename(order),
+    "bandhan-packing-credit-PI/2026/014.pdf",
+  );
+  const pdf = await fillBandhan(draft!.values, true, date);
   assert.equal((await PDFDocument.load(pdf)).getPageCount(), 2);
 });

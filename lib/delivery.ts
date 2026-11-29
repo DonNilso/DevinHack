@@ -173,3 +173,12 @@ export async function notifyExporter(
       ),
   );
 }
+export function pdfHeaders(filename: string, download: boolean) {
+  const safe = filename.replace(/[^\w.-]+/g, "-") || "document.pdf";
+  return {
+    "Content-Type": "application/pdf",
+    "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${safe}"`,
+    "Cache-Control": "private, no-store",
+    "X-Content-Type-Options": "nosniff",
+  };
+}

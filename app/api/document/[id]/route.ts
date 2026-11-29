@@ -1,7 +1,8 @@
 import { session, checked } from "@/lib/db";
 import { z } from "zod";
+import { pdfHeaders } from "@/lib/delivery";
 export async function GET(
-  _: Request,
+  req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
@@ -19,11 +20,9 @@ export async function GET(
   if (error || !data)
     return new Response("Document not available", { status: 404 });
   return new Response(data, {
-    headers: {
-      "Content-Type": "application/pdf",
-      "Content-Disposition": 'inline; filename="trade-document.pdf"',
-      "Cache-Control": "private, no-store",
-      "X-Content-Type-Options": "nosniff",
-    },
+    headers: pdfHeaders(
+      d.filename ?? "trade-document.pdf",
+      new URL(req.url).searchParams.has("download"),
+    ),
   });
 }
