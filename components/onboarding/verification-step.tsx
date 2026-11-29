@@ -180,7 +180,7 @@ export function VerificationStep({
   ];
   const blocked = readOnly
     ? "This shared demo is read-only, so new checks cannot be run."
-    : connected.length < sourceKinds.length
+    : !saved.consent || connected.length < sourceKinds.length
       ? "Go back and connect all three data sources, with your consent, before running the checks."
       : !text
         ? "Add at least one beneficial owner to continue."

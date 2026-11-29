@@ -223,7 +223,7 @@ export function SourcesStep({
               : undefined
         }
         next={
-          <Next disabled={!!left || busy} onClick={() => go(3)}>
+          <Next disabled={!consent || !!left || busy} onClick={() => go(3)}>
             Continue
           </Next>
         }
