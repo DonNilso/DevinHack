@@ -242,7 +242,7 @@ export default async function ApplyPage({
 
   const sentApp = apps.find((a) => a.status !== "draft");
   const formDoc =
-    docs.find((d) => d.kind === "bandhan_form") ??
+    docs.find((d) => d.kind === "filled_form") ??
     (sentApp?.form_document_id ? { id: sentApp.form_document_id } : null);
   const sentDateLabel = (
     sentApp?.sent_at ? new Date(sentApp.sent_at) : today

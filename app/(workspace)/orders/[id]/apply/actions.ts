@@ -70,7 +70,7 @@ export async function signAndSend(
     const origDoc = checked(
       await client
         .from("documents")
-        .select("id,filename,bucket,storage_path,kind")
+        .select("id,file_name,bucket,storage_path,kind")
         .eq("order_id", o.id)
         .in("kind", ["lc", "contract"])
         .limit(1)
@@ -115,8 +115,8 @@ export async function signAndSend(
           id: formDocId,
           order_id: o.id,
           exporter_id: exp.id,
-          kind: "bandhan_form",
-          filename: bandhanFilename(o),
+          kind: "filled_form",
+          file_name: bandhanFilename(o),
           bucket,
           storage_path: storagePath,
           mime_type: "application/pdf",
@@ -145,12 +145,12 @@ export async function signAndSend(
       checked(
         await client
           .from("documents")
-          .select("id,filename,bucket,storage_path,kind")
+          .select("id,file_name,bucket,storage_path,kind")
           .eq("order_id", o.id)
-          .in("kind", ["bandhan_form", "lc", "contract"]),
+          .in("kind", ["filled_form", "lc", "contract"]),
       ) ?? [];
 
-    const formRow = docs.find((d) => d.kind === "bandhan_form");
+    const formRow = docs.find((d) => d.kind === "filled_form");
     if (!formRow) throw new Error("Bandhan form PDF is missing.");
     const formPdf = await privatePdf(client, formRow, exp.id, o.id);
     const origPdf = await privatePdf(client, origDoc, exp.id, o.id);
