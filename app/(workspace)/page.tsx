@@ -119,12 +119,32 @@ export default async function Home() {
     const pcfc =
       opts.find((x) => x.product === (rec?.recommended_product ?? "pcfc")) ??
       opts[0];
+    const optCurrency =
+      typeof pcfc?.currency === "string"
+        ? pcfc.currency
+        : rec?.recommended_product === "packing_credit_inr"
+          ? "INR"
+          : (o.currency ?? "USD");
     const borrowAmt =
       typeof pcfc?.amount_usd === "number"
         ? pcfc.amount_usd
-        : Math.round((Number(o.amount) || 0) * 0.75);
-    const rate = typeof pcfc?.rate_pct === "number" ? pcfc.rate_pct : 6.4;
-    const days = typeof pcfc?.days_to_funds === "number" ? pcfc.days_to_funds : 3;
+        : typeof pcfc?.max_amount === "number"
+          ? pcfc.max_amount
+          : typeof pcfc?.amount_inr === "number"
+            ? pcfc.amount_inr
+            : Math.round((Number(o.amount) || 0) * 0.75);
+    const rateLabel =
+      typeof pcfc?.rate_pct === "number"
+        ? `${pcfc.rate_pct}%`
+        : typeof pcfc?.rate_range_pct === "string"
+          ? `${pcfc.rate_range_pct}%`
+          : "6.4%";
+    const days =
+      typeof pcfc?.days_to_funds === "number"
+        ? pcfc.days_to_funds
+        : typeof pcfc?.time_to_funds_days === "number"
+          ? pcfc.time_to_funds_days
+          : 3;
 
     const goodsShort = (o.goods_description ?? "")
       .split(",")[0]
@@ -139,8 +159,8 @@ export default async function Home() {
       inProgressOrders.push({
         id: o.id,
         buyerName,
-        subtitle: `${goodsShort || "Export order"} · PCFC from Bandhan`,
-        amountLabel: fmtMoney(o.currency, app?.amount ?? borrowAmt),
+        subtitle: `${goodsShort || "Export order"} · ${(app?.product ?? rec?.recommended_product ?? "pcfc").toUpperCase()} from Bandhan`,
+        amountLabel: fmtMoney(app?.currency ?? optCurrency, app?.amount ?? borrowAmt),
         stepIndex: index,
         expect,
       });
@@ -159,11 +179,11 @@ export default async function Home() {
         docBadge: o.doc_type === "contract" ? "SC" : "LC",
         subtitle: `${goodsShort || "Export order"} · ${o.doc_type === "contract" ? "Contract" : "LC"} ${fmtMoney(o.currency, o.amount)}${isRisky ? " · new buyer" : shipBit}`,
         borrowLabel: isRisky
-          ? `${fmtMoney(o.currency, borrowAmt)} once fixed`
-          : `up to ${fmtMoney(o.currency, borrowAmt)}`,
+          ? `${fmtMoney(optCurrency, borrowAmt)} once fixed`
+          : `up to ${fmtMoney(optCurrency, borrowAmt)}`,
         rateSub: isRisky
-          ? `PCFC · ${rate}%`
-          : `PCFC · ${rate}% · funds in ${days} days`,
+          ? `PCFC · ${rateLabel}`
+          : `PCFC · ${rateLabel} · funds in ${days} days`,
         problems,
         isRisky,
         nextStep: isRisky
