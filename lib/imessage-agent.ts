@@ -35,6 +35,9 @@ const ORDER_STATUSES = [
   "cancelled",
 ] as const;
 
+/** IEC of the seeded exporter that the web demo signs in as. */
+export const DEMO_EXPORTER_IEC = "AAKCS4821R";
+
 const SYSTEM_PROMPT = `You are Tradepassport's general iMessage assistant.
 You can:
 1. Answer questions on ANY topic — both about the user's Tradepassport export-finance workspace (orders, LCs, quotes, applications, exporter profile, partner banks, 90-day cash calendar, messages) AND general questions on anything else using your knowledge.
@@ -129,18 +132,32 @@ const createOrderSchema = z.object({
   advising_bank: z.string().trim().max(200).optional(),
 });
 
+// Only columns that exist on public.exporters, plus `phone`, which is stored
+// on the owner's public.profiles row.
+const EXPORTER_PROFILE_COLUMNS = [
+  "legal_name",
+  "trade_name",
+  "address",
+  "city",
+  "state",
+  "country",
+  "credit_limit",
+  "credit_score",
+  "limit_used",
+] as const;
+
 const updateExporterProfileSchema = z.object({
   legal_name: z.string().trim().min(1).max(300).optional(),
+  trade_name: z.string().trim().min(1).max(300).optional(),
   address: z.string().trim().min(1).max(500).optional(),
+  city: z.string().trim().min(1).max(120).optional(),
+  state: z.string().trim().min(1).max(120).optional(),
+  country: z.string().trim().min(2).max(120).optional(),
   phone: z
     .string()
     .regex(/^\+[1-9]\d{7,14}$/, "Use E.164 format like +14155551234")
-    .optional(),
-  branch: z.string().trim().min(1).max(200).optional(),
-  current_account_no: z.string().trim().min(1).max(100).optional(),
-  pc_credit_account_no: z.string().trim().min(1).max(100).optional(),
-  packing_credit_margin_pct: z.number().min(0).max(100).optional(),
-  advance_received_usd: z.number().min(0).optional(),
+    .optional()
+    .describe("Contact phone for iMessage, stored on the owner's profile."),
   credit_limit: z.number().min(0).optional(),
   credit_score: z.number().int().min(0).max(1000).optional(),
   limit_used: z.number().min(0).optional(),
@@ -212,7 +229,7 @@ export const AGENT_TOOLS: Anthropic.Messages.Tool[] = [
   {
     name: "update_exporter_profile",
     description:
-      "Edit fields on the exporter profile (legal_name, address, phone, branch, bank account numbers, packing credit margin, advance received, credit limit/score/usage).",
+      "Edit fields on the exporter profile (legal_name, trade_name, address, city, state, country, contact phone, credit limit/score/usage). Bank branch, account numbers, packing-credit margin and advances are entered on the application form in the web app, not here.",
     input_schema: z.toJSONSchema(
       updateExporterProfileSchema,
     ) as Anthropic.Messages.Tool.InputSchema,
@@ -281,7 +298,7 @@ export async function executeAgentTool(
   switch (name) {
     case "get_workspace_overview": {
       getWorkspaceOverviewSchema.parse(rawInput ?? {});
-      const [ordersRes, banksRes] = await Promise.all([
+      const [ordersRes, banksRes, profile] = await Promise.all([
         service
           .from("orders")
           .select("*")
@@ -290,6 +307,7 @@ export async function executeAgentTool(
         service
           .from("banks")
           .select("id,name,is_partner,application_email"),
+        ownerProfile(service, exporter),
       ]);
       const orders = checked(ordersRes) ?? [];
       const banks = checked(banksRes) ?? [];
@@ -320,20 +338,21 @@ export async function executeAgentTool(
         exporter: {
           id: exporter.id,
           legal_name: exporter.legal_name,
+          trade_name: exporter.trade_name,
           iec_code: exporter.iec_code,
           pan: exporter.pan,
           gstin: exporter.gstin,
           udyam_number: exporter.udyam_number,
           address: exporter.address,
-          phone: exporter.phone,
-          branch: exporter.branch,
-          current_account_no: exporter.current_account_no,
-          pc_credit_account_no: exporter.pc_credit_account_no,
-          packing_credit_margin_pct: exporter.packing_credit_margin_pct,
-          advance_received_usd: exporter.advance_received_usd,
+          city: exporter.city,
+          state: exporter.state,
+          country: exporter.country,
+          contact_name: profile?.full_name ?? null,
+          phone: profile?.phone ?? null,
           credit_score: exporter.credit_score,
           credit_limit: exporter.credit_limit,
           limit_used: exporter.limit_used,
+          limit_currency: exporter.limit_currency,
           kyc_status: exporter.kyc_status,
           kyc_expires_at: exporter.kyc_expires_at,
           sanctions_status: exporter.sanctions_status,
@@ -739,30 +758,49 @@ export async function executeAgentTool(
     }
 
     case "update_exporter_profile": {
-      const input = updateExporterProfileSchema.parse(rawInput);
-      const patch = Object.fromEntries(
-        Object.entries(input).filter(([, v]) => v !== undefined),
+      const { phone, ...input } = updateExporterProfileSchema.parse(rawInput);
+      const patch: Record<string, unknown> = Object.fromEntries(
+        EXPORTER_PROFILE_COLUMNS.filter((k) => input[k] !== undefined).map(
+          (k) => [k, input[k]],
+        ),
       );
-      if (!Object.keys(patch).length) {
+      if (!Object.keys(patch).length && phone === undefined) {
         return { error: "No exporter profile fields were provided to update." };
       }
-      const updated = checked(
-        await service
-          .from("exporters")
-          .update(patch)
-          .eq("id", exporter.id)
-          .select("*")
-          .single(),
-      );
+      if (phone !== undefined && !exporter.owner_id) {
+        return { error: "This exporter has no owner profile to store a phone on." };
+      }
+      let updated: Record<string, any> | null = null;
+      if (Object.keys(patch).length) {
+        updated = checked(
+          await service
+            .from("exporters")
+            .update(patch)
+            .eq("id", exporter.id)
+            .select("*")
+            .single(),
+        );
+        Object.assign(ctx.exporter, updated ?? patch);
+      }
+      if (phone !== undefined) {
+        checked(
+          await service
+            .from("profiles")
+            .update({ phone })
+            .eq("id", exporter.owner_id),
+        );
+      }
+      const changed = [
+        ...Object.keys(patch),
+        ...(phone !== undefined ? ["phone"] : []),
+      ];
       ctx.invalidateCache?.();
-      Object.assign(ctx.exporter, updated ?? patch);
-      ctx.editsMade.push(
-        `Updated exporter profile (${Object.keys(patch).join(", ")})`,
-      );
+      ctx.editsMade.push(`Updated exporter profile (${changed.join(", ")})`);
       return {
         updated: true,
-        changed_fields: Object.keys(patch),
-        exporter: updated,
+        changed_fields: changed,
+        exporter: updated ?? ctx.exporter,
+        ...(phone !== undefined ? { phone } : {}),
       };
     }
 
@@ -928,25 +966,70 @@ export async function resolveExporterForImessage(
       if (exp) return exp;
     }
   }
-  const byPhone = checked(
+  // Phone numbers live on profiles (one per Auth user), not on exporters.
+  // An exporter belongs to its owner's profile via exporters.owner_id.
+  const sender = phoneDigits(remoteNumber);
+  if (sender) {
+    const profiles =
+      checked(await service.from("profiles").select("id,phone")) ?? [];
+    const ownerIds = profiles
+      .filter((p) => p.phone && phoneDigits(p.phone) === sender)
+      .map((p) => p.id);
+    if (ownerIds.length) {
+      const byPhone = checked(
+        await service
+          .from("exporters")
+          .select("*")
+          .in("owner_id", ownerIds)
+          .order("created_at", { ascending: true })
+          .limit(1)
+          .maybeSingle(),
+      );
+      if (byPhone) return byPhone;
+    }
+  }
+
+  // Unknown sender: use the seeded demo exporter the web workspace shows,
+  // then the oldest exporter, so replies are consistent across messages.
+  const demo = checked(
     await service
       .from("exporters")
       .select("*")
-      .eq("phone", remoteNumber)
+      .eq("iec_code", DEMO_EXPORTER_IEC)
       .limit(1)
       .maybeSingle(),
   );
-  if (byPhone) return byPhone;
-
+  if (demo) return demo;
   const fallback = checked(
     await service
       .from("exporters")
       .select("*")
       .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
       .limit(1)
       .maybeSingle(),
   );
   return fallback ?? null;
+}
+
+/** Digits of an E.164-ish number, so "+91 98400 12345" matches "+919840012345". */
+export function phoneDigits(value: string | null | undefined) {
+  const digits = String(value ?? "").replace(/\D/g, "");
+  return digits.length >= 7 ? digits : "";
+}
+
+async function ownerProfile(
+  service: ReturnType<typeof admin>,
+  exporter: Record<string, any>,
+) {
+  if (!exporter.owner_id) return null;
+  return checked(
+    await service
+      .from("profiles")
+      .select("id,full_name,phone")
+      .eq("id", exporter.owner_id)
+      .maybeSingle(),
+  );
 }
 
 type HistoryTurn = { role: "user" | "assistant"; content: string };
@@ -991,6 +1074,7 @@ export type ImessageAssistantResult = {
   reply: string;
   touchedOrderId: string | null;
   editsMade: string[];
+  exporterId: string | null;
 };
 
 export async function runImessageAssistant(
@@ -1019,7 +1103,7 @@ export async function runImessageAssistant(
     new Anthropic({
       apiKey: env("ANTHROPIC_API_KEY"),
       timeout: 75_000,
-      maxRetries: 1,
+      maxRetries: 2,
     });
 
   const history = await loadConversationHistory(
@@ -1144,5 +1228,6 @@ export async function runImessageAssistant(
       params.linkedOrderId ??
       (ctx ? ([...ctx.touchedOrderIds][0] ?? null) : null),
     editsMade: ctx?.editsMade ?? [],
+    exporterId: exporter?.id ?? null,
   };
 }
