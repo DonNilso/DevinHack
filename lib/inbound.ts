@@ -173,7 +173,7 @@ export async function exporterReply(payload: unknown) {
     .object({ event_type: z.string(), data: z.unknown() })
     .parse(payload);
   if (e.event_type !== "imessage.received") return "Ignored event";
-  const { message: m, agent_identities: agentIdentities } = z
+  const { message: m } = z
     .object({
       message: z.object({
         id: z.string(),
@@ -185,15 +185,10 @@ export async function exporterReply(payload: unknown) {
         is_group: z.boolean().optional().default(false),
         reply_to_message_id: z.string().nullable().optional(),
       }),
-      agent_identities: z
-        .array(z.object({ id: z.string() }).passthrough())
-        .optional()
-        .default([]),
     })
     .parse(e.data);
   if (m.is_group) return "Unmatched group";
   const sender = m.remote_number ?? m.sender_number ?? "";
-  const agentIdentityId = agentIdentities[0]?.id ?? null;
 
   const service = admin();
   const inboundId = stableId("inbound-imessage", m.id);
@@ -302,7 +297,6 @@ export async function exporterReply(payload: unknown) {
     conversationId: m.conversation_id,
     body: replyText,
     idempotencyKey: `reply-${m.id}`,
-    agentIdentityId,
   });
 
   if (targetOrderId) {
