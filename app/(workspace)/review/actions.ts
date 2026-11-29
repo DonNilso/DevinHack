@@ -5,8 +5,10 @@ import { checked, requireRole, admin } from "@/lib/db";
 import { event, ownedOrder } from "@/lib/orders";
 import { failure } from "@/lib/forms";
 import type { Result } from "@/components/action";
+import { requireDemoWrites } from "@/lib/demo-policy";
 export async function decide(_: Result, data: FormData): Promise<Result> {
   try {
+    requireDemoWrites();
     const { client, user } = await requireRole("analyst"),
       id = z.uuid().parse(data.get("review")),
       status = z
@@ -105,6 +107,7 @@ export async function decide(_: Result, data: FormData): Promise<Result> {
 }
 export async function confirm(_: Result, data: FormData): Promise<Result> {
   try {
+    requireDemoWrites();
     const { client, order } = await ownedOrder(data.get("order"));
     if (
       data.get("ack") !== "on" ||

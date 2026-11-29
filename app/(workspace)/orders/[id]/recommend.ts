@@ -10,6 +10,7 @@ import { normalize } from "@/lib/identity";
 import { stableId } from "@/lib/ids";
 import { failure } from "@/lib/forms";
 import type { Result } from "@/components/action";
+import { requireDemoWrites } from "@/lib/demo-policy";
 const schema = z.object({
   options: z
     .array(
@@ -45,6 +46,7 @@ export async function recommend(_: Result, f: FormData): Promise<Result> {
   }
 }
 export async function compareOptions(id: unknown) {
+  requireDemoWrites();
   const { exp, order, client } = await ownedOrder(id);
   if (order.status !== "uploaded") throw new Error("Order already routed.");
   const lc = lcSchema.parse(order.extracted_fields);

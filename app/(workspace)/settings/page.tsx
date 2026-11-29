@@ -13,7 +13,7 @@ export default async function Settings() {
           {user.email} · {role}
         </p>
         <form action={logout}>
-          <Button secondary>Sign out</Button>
+          <Button secondary>Exit demo</Button>
         </form>
       </section>
     </>

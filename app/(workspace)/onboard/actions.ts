@@ -8,8 +8,10 @@ import { failure } from "@/lib/forms";
 import { evaluate } from "@/lib/ai";
 import { screen } from "@/lib/providers";
 import type { Result } from "@/components/action";
+import { requireDemoWrites } from "@/lib/demo-policy";
 export async function identity(_: Result, data: FormData): Promise<Result> {
   try {
+    requireDemoWrites();
     const { client, user } = await requireRole("exporter");
     const current = await myExporter();
     const entered = Object.fromEntries(
@@ -63,6 +65,7 @@ export async function connect(_: Result, data: FormData): Promise<Result> {
 }
 export async function runChecks(_: Result, data: FormData): Promise<Result> {
   try {
+    requireDemoWrites();
     const exp = await myExporter();
     if (!exp) throw new Error("Complete your business identity first.");
     const owners = z

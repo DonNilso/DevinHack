@@ -7,15 +7,11 @@ import {
 } from "lucide-react";
 import { Action } from "@/components/action";
 import { Brand } from "@/components/brand";
-import { hasAuth } from "@/lib/config";
-import { login } from "./actions";
+import { demoConfigured } from "@/lib/config";
+import { enterDemo } from "./actions";
 export const dynamic = "force-dynamic";
-export default async function Login({
-  searchParams,
-}: {
-  searchParams: Promise<{ error?: string }>;
-}) {
-  const ready = hasAuth();
+export default function Login() {
+  const ready = demoConfigured();
   return (
     <main className="landing">
       <header>
@@ -61,42 +57,18 @@ export default async function Login({
         </section>
         <section className="login-card">
           <ArrowUpRight size={26} />
-          <p className="eyebrow">ACCOUNT ACCESS</p>
-          <h2>Open your workspace</h2>
-          <p>Enter your email to receive a secure sign-in link.</p>
-          {(await searchParams).error && (
-            <p className="alert">
-              The link is invalid or expired. Request another below.
-            </p>
-          )}
-          <Action run={login} title="Send sign-in link" disabled={!ready}>
-            <label>
-              Work email
-              <input
-                name="email"
-                type="email"
-                placeholder="you@company.com"
-                required
-              />
-            </label>
-          </Action>
-          <details>
-            <summary>Use a demo account password</summary>
-            <Action run={login} title="Sign in" secondary disabled={!ready}>
-              <label>
-                Email
-                <input name="email" type="email" required />
-              </label>
-              <label>
-                Password
-                <input name="password" type="password" required />
-              </label>
-            </Action>
-          </details>
+          <p className="eyebrow">SHARED EXPORTER DEMO</p>
+          <h2>Sundaram Knitwear</h2>
+          <p>
+            Explore the exporter’s orders, bank replies and financing
+            applications. Everyone enters the same workspace. No signup
+            required.
+          </p>
+          <Action run={enterDemo} title="Enter demo" disabled={!ready} />
           {!ready && (
             <p className="alert">
-              Workspace setup required: configure the Supabase URL and anon key
-              to enable sign-in.
+              Demo not connected yet. The workspace owner needs to configure the
+              Supabase connection and demo account password.
             </p>
           )}
         </section>

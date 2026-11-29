@@ -14,8 +14,10 @@ import {
 } from "@/lib/delivery";
 import { lcSchema } from "@/lib/lc";
 import type { Result } from "@/components/action";
+import { requireDemoWrites } from "@/lib/demo-policy";
 export async function prepare(_: Result, f: FormData): Promise<Result> {
   try {
+    requireDemoWrites();
     const { order: o, exp, client } = await ownedOrder(f.get("order"));
     if (
       o.status !== "recommended" ||
@@ -190,6 +192,7 @@ export async function prepare(_: Result, f: FormData): Promise<Result> {
 }
 export async function deliver(_: Result, f: FormData): Promise<Result> {
   try {
+    requireDemoWrites();
     const { order: o, exp, client } = await ownedOrder(f.get("order"));
     if (!o.exporter_confirmed_at || f.get("send") !== "on")
       throw new Error("Explicit exporter approval is required.");

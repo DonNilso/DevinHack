@@ -6,8 +6,10 @@ import { requireRole, checked, admin } from "@/lib/db";
 import { advanceTo } from "@/lib/tracker";
 import { failure } from "@/lib/forms";
 import type { Result } from "@/components/action";
+import { requireDemoWrites } from "@/lib/demo-policy";
 export async function advance(_: Result, f: FormData): Promise<Result> {
   try {
+    requireDemoWrites();
     const { order: o, client } = await ownedOrder(f.get("order")),
       to = advanceTo[o.status];
     if (!to || o.status !== f.get("from"))
@@ -43,6 +45,7 @@ export async function advance(_: Result, f: FormData): Promise<Result> {
 }
 export async function addDocument(_: Result, f: FormData): Promise<Result> {
   try {
+    requireDemoWrites();
     const { exp, order: o, client } = await ownedOrder(f.get("order")),
       file = f.get("file"),
       kind = z
@@ -101,6 +104,7 @@ export async function addDocument(_: Result, f: FormData): Promise<Result> {
 }
 export async function bankQuote(_: Result, f: FormData): Promise<Result> {
   try {
+    requireDemoWrites();
     const { client, bankId } = await requireRole("bank"),
       app = checked(
         await client

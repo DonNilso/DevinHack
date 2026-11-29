@@ -1,7 +1,22 @@
 "use client";
-import { useActionState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useActionState,
+  type ReactNode,
+} from "react";
 import { Button } from "./ui/button";
 export type Result = { error?: string; notice?: string };
+const DemoReadOnly = createContext(false);
+export function DemoAccess({
+  readOnly,
+  children,
+}: {
+  readOnly: boolean;
+  children: ReactNode;
+}) {
+  return <DemoReadOnly value={readOnly}>{children}</DemoReadOnly>;
+}
 export function Action({
   run,
   children,
@@ -16,10 +31,11 @@ export function Action({
   disabled?: boolean;
 }) {
   const [result, action, pending] = useActionState(run, {});
+  const readOnly = useContext(DemoReadOnly);
   return (
     <form action={action} className="stack">
       {children}
-      <Button secondary={secondary} disabled={pending || disabled}>
+      <Button secondary={secondary} disabled={pending || disabled || readOnly}>
         {pending ? "Working…" : title}
       </Button>
       {result.error && (

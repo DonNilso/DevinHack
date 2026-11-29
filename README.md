@@ -6,12 +6,14 @@ An application tracker for Indian SME exporters, not a lender. Supabase is the s
 
 Import **DonNilso/DevinHack**, branch **main**, root **/**, preset **Next.js**, Node **24.x**, install `npm ci`, build `npm run build`. Provision settings below before exercising the authenticated demo. No Vercel deployment or external delivery is performed by installation or build.
 
-For local development copy `.env.example` to `.env.local`, run `npm ci` and `npm run dev`. Checks: `npm test`, `npm run build`, `npm run typecheck`. With no configuration the sign-in page explains the missing connection; it does not create a session or populate a fake dashboard.
+For local development copy `.env.example` to `.env.local`, run `npm ci` and `npm run dev`. Checks: `npm test`, `npm run build`, `npm run typecheck`. Visitors click **Enter demo** to explore the same seeded Sundaram exporter. There is no account picker, signup, visitor password, or magic link. Without the connection settings, entry is disabled rather than showing fake data.
 
 | Environment variable | Purpose |
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | `https://nyuqkmqgtpcllrvvelsw.supabase.co` |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Existing project's browser-safe anon key |
+| `DEMO_PASSWORD` | Server-only password of `sundaram@demo.tradepassport.dev`. Together with the Supabase URL and anon key, this is sufficient for read-only entry. |
+| `DEMO_ALLOW_WRITES` | Unset by default: visitor actions cannot change records or call paid providers. Set to exactly `true` only on a private, access-controlled demo deployment with the relevant integrations configured. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-only agent, delivery, and webhook writes |
 | `ANTHROPIC_API_KEY` | Must have access to `claude-sonnet-5-5`; no model fallback |
 | `OPENSANCTIONS_API_KEY` | Organization screening on `/match/default` |
@@ -22,7 +24,7 @@ For local development copy `.env.example` to `.env.local`, run `npm ci` and `npm
 | `INKBOX_API_KEY` | iMessage-enabled **identity-scoped** key; dedicated line or opted-in recipient |
 | `INKBOX_WEBHOOK_SECRET` | Signing key for that identity |
 
-Set the deployed origin as the Supabase Auth Site URL and allow `https://<your-host>/auth/callback` (and your local callback if developing). Enable email OTP/magic links; password login is available for existing demo accounts. Do not put the demo password or service credentials in public variables.
+No Supabase redirect URL or email provider is needed for demo entry. The server uses password authentication for the fixed exporter and keeps its Supabase tokens in server memory. The browser receives only a demo-entry marker, not a credential. Exit demo clears that visitor's marker without signing everyone else out. If the project is dedicated to this demo, disable new-user signups in Supabase Auth settings as well; this app does not modify project settings. Do not use production data: everyone with demo access can see this account's records and private files. Signed provider webhooks are independent of the visitor write switch.
 
 ### Webhook registrations
 
@@ -35,16 +37,16 @@ Keep `[TP:<application UUID>]` in the bank email subject. Reply from the configu
 
 ## Walkthrough
 
-1. Sign in as the seeded Sundaram exporter. Open **Profile → Open onboarding**. Check identity, connect the three seeded sources, provide beneficial owners, then screen and score. A potential sanctions match stops scoring. An independent complete source identity can renew KYC for twelve months; otherwise existing KYC is retained, not inferred from Claude.
+1. Click **Enter demo** and explore the tracker, dossiers and inbox. For the following write walkthrough, use a private deployment with writes enabled. Open **Profile → Open onboarding**. Check identity, connect the three seeded sources, provide beneficial owners, then screen and score. A potential sanctions match stops scoring. An independent complete source identity can renew KYC for twelve months; otherwise existing KYC is retained, not inferred from Claude.
 2. Upload `public/samples/clean-lc.pdf` (or `beneficiary-mismatch-lc.pdf`). Both are generated from Appendix A; run `npm run specimens` to regenerate. The PDF is sent to Claude and stored privately. Counterparties are screened via OpenSanctions and looked up in GLEIF; the agent compares four options. The database recommendation trigger decides the next status. If a provider fails after upload, open the saved dossier and retry the failed step rather than uploading again.
 3. Discrepancies, unverified/expired KYC, screening hits, confidence under 0.80, new parties and amounts exceeding remaining INR capacity set a risk floor regardless of the model. Foreign amounts use a dated Frankfurter FX reference. The clean specimen is **not forced low-risk**: a new bank or inadequate limit must still trigger review.
-4. Sign in as analyst for pending medium/high packs; correct the beneficiary inline and approve with edits, approve as submitted, or return with notes. The exporter confirms a recommended pack.
+4. The exporter confirms a recommended pack. Flagged orders stay in review: single-account mode intentionally has no analyst or bank impersonation or approval shortcut.
 5. For PCFC or INR packing credit, check margin, advances, shipment mode, branch, settlement accounts and interest equalisation, generate and preview the unsigned PDF. The original is the [Bandhan form](https://bandhan.bank.in/sites/default/files/2024-09/Application-for-Disbursement-of-Packing-Credit-210924.pdf); measured positions are in `lib/form-coordinates.json`. Preview alone sends nothing. Explicit dispatch emails that PDF and the original LC to the partner and attempts an exporter iMessage. Other products require the appropriate bank form; the app does not pass them off as packing credit.
-6. Reply with a quote, open the order thread, accept or decline. A bank user can also enter terms for their own sent application. Use **Advance** on the dossier only after acceptance; it records actual status/event rows for the demo, not actual disbursements. Track the dossier, documents, timeline, board and cash calendar.
+6. Reply with a quote from the controlled bank inbox, then open the order thread and accept or decline. Use **Advance** on the dossier only after acceptance; it records actual status/event rows for the demo, not actual disbursements. Track the dossier, documents, timeline, board and cash calendar.
 
 ## Integration boundaries
 
-- **Real code paths:** magic-link exchange, RLS user queries, private storage, Claude tool-use with runtime validation, OpenSanctions, GLEIF, FX, PDF overlay, Resend and Inkbox. Provider errors, missing credentials, missing source data and ambiguous messages are not reported as successful outcomes.
+- **Real code paths:** server-side exporter authentication, RLS user queries, private storage, Claude tool-use with runtime validation, OpenSanctions, GLEIF, FX, PDF overlay, Resend and Inkbox. Provider errors, missing credentials, missing source data and ambiguous messages are not reported as successful outcomes.
 - **Seeded by design:** database demo users, banks, exporters, order history, and the Account Aggregator/GST/accounting summaries. Connectors read those rows; there is no live AA consent, GST filing import or accounting OAuth. Appendix C is a specimen, never a fallback for another exporter. Indicative rates and limits are not a bank sanction. Post-quote lifecycle buttons are explicitly a simulation.
 - **Schema verification pending:** the supplied project requires Supabase management authorization for type generation. Nothing in this repo creates or migrates schema, roles, policies, storage or seed rows. Supply a scoped `SUPABASE_ACCESS_TOKEN` locally (not in Vercel), then run `npm run db:types`, or supply the generated public types. Verify queries against that contract before a live demo; the scaffold currently uses runtime-checked agent/provider contracts and ungenerated DB clients.
 - **Items to reconcile, not confirmed missing columns:** exporter/profile ownership; mandatory order/document/screening fields; quote defaults and review/message enum values; actual contents of `extracted_fields`, `summary` and seed references; existing status and event triggers. Verify any mandatory names/defaults for backend writes, quote decision policy and storage RLS with each demo role. Confirm whether order status triggers already log transitions to avoid duplicate timeline entries.

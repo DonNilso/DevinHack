@@ -1,5 +1,7 @@
 import { Rail } from "@/components/rail";
 import { session } from "@/lib/db";
+import { DemoAccess } from "@/components/action";
+import { demoWritesEnabled } from "@/lib/demo-policy";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 export default async function Layout({
@@ -18,7 +20,14 @@ export default async function Layout({
           </strong>
           <span>{user.email}</span>
         </header>
-        <main className="content">{children}</main>
+        <main className="content">
+          <p className="footnote" style={{ margin: "0 0 20px" }}>
+            {demoWritesEnabled()
+              ? "Shared demo · Changes affect the Sundaram workspace."
+              : "Read-only demo · Explore Sundaram’s orders, inbox and profile."}
+          </p>
+          <DemoAccess readOnly={!demoWritesEnabled()}>{children}</DemoAccess>
+        </main>
       </div>
     </>
   );

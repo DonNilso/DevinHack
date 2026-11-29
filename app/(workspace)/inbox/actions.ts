@@ -5,8 +5,10 @@ import { ownedOrder, event } from "@/lib/orders";
 import { session, admin, checked } from "@/lib/db";
 import { failure } from "@/lib/forms";
 import type { Result } from "@/components/action";
+import { requireDemoWrites } from "@/lib/demo-policy";
 export async function quoteDecision(_: Result, f: FormData): Promise<Result> {
   try {
+    requireDemoWrites();
     const { client, order } = await ownedOrder(f.get("order"));
     const id = z.uuid().parse(f.get("quote")),
       decision = z.enum(["accepted", "declined"]).parse(f.get("decision"));
@@ -61,6 +63,7 @@ export async function quoteDecision(_: Result, f: FormData): Promise<Result> {
 }
 export async function reply(_: Result, f: FormData): Promise<Result> {
   try {
+    requireDemoWrites();
     const { client, role } = await session(),
       id = z.uuid().parse(f.get("order")),
       body = z.string().trim().min(1).max(6000).parse(f.get("body"));

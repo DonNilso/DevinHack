@@ -8,9 +8,11 @@ import { evaluate } from "@/lib/ai";
 import { leiLookup, screen } from "@/lib/providers";
 import { failure } from "@/lib/forms";
 import type { Result } from "@/components/action";
+import { requireDemoWrites } from "@/lib/demo-policy";
 import { compareOptions } from "../[id]/recommend";
 export async function upload(_: Result, form: FormData): Promise<Result> {
   try {
+    requireDemoWrites();
     const exp = await myExporter();
     if (!exp) throw new Error("Complete onboarding first.");
     const client = await db(),
@@ -91,6 +93,7 @@ export async function screenParties(
   }
 }
 async function screenOrder(id: unknown) {
+  requireDemoWrites();
   const { order, exp } = await ownedOrder(id);
   if (order.status !== "uploaded")
     throw new Error("Only uploaded orders can be screened here.");
