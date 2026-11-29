@@ -78,7 +78,9 @@ function initial(exporter: Exporter | null): Saved {
     owners,
     ownerMeta,
     signatoryIndex: 0,
-    notifyChannels: ["email", "imessage"],
+    notifyChannels: Array.isArray(exporter?.score_explanation?.notify_channels)
+      ? exporter.score_explanation.notify_channels
+      : ["email", "imessage"],
     termsAccepted: false,
     reached: 0,
   };

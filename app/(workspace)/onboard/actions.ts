@@ -91,6 +91,17 @@ async function checks(data: FormData, done: string): Promise<Result> {
       typeof rawSignatory === "string" && rawSignatory.trim()
         ? rawSignatory.trim().slice(0, 200)
         : undefined;
+    const rawChannels = data.get("notify_channels");
+    const allowedChannels = new Set(["imessage", "whatsapp", "email"]);
+    const notify_channels =
+      typeof rawChannels === "string"
+        ? rawChannels
+            .split(",")
+            .map((c) => c.trim())
+            .filter((c) => allowedChannels.has(c))
+        : Array.isArray(exp.score_explanation?.notify_channels)
+          ? exp.score_explanation.notify_channels
+          : undefined;
     const service = admin();
     const rawSummaries = await Promise.all(
       Object.entries(connectors).map(async ([kind, c]) => {
@@ -177,6 +188,7 @@ async function checks(data: FormData, done: string): Promise<Result> {
             ...score,
             owners,
             ...(authorised_signatory ? { authorised_signatory } : {}),
+            ...(notify_channels ? { notify_channels } : {}),
           },
         })
         .eq("id", exp.id)

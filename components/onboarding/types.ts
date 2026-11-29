@@ -53,6 +53,7 @@ export type Exporter = {
     missing_data?: string[];
     owners?: string;
     authorised_signatory?: string;
+    notify_channels?: NotifyChannel[];
   } | null;
 };
 export type SourceState = {

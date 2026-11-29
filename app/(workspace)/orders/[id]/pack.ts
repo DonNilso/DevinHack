@@ -287,7 +287,11 @@ export async function deliver(_: Result, f: FormData): Promise<Result> {
         .eq("id", stableId(app.id, "imessage"))
         .maybeSingle(),
     );
-    if (!logged) {
+    const channels = (
+      exp.score_explanation as { notify_channels?: string[] } | null
+    )?.notify_channels;
+    const imessageEnabled = !channels || channels.includes("imessage");
+    if (!logged && imessageEnabled) {
       const { user } = await session();
       const profile = checked(
         await client

@@ -270,6 +270,7 @@ export function VerificationStep({
           const result = await call(run, {
             owners: text,
             ...(signatoryLabel ? { authorised_signatory: signatoryLabel } : {}),
+            notify_channels: notifyChannels.join(","),
           });
           if (result.error) {
             setError(result.error);
