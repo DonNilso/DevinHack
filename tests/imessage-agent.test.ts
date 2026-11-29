@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { runImessageAssistant } from "../lib/imessage-agent";
-import { sendImessage } from "../lib/delivery";
+import { replyToImessage, sendImessage } from "../lib/delivery";
 
 function makeFakeSupabase(state: {
   exporters: Record<string, any>[];
@@ -332,6 +332,38 @@ test("sendImessage posts to Inkbox with idempotency key and parses wrapped respo
   assert.equal(sent.id, "out-1");
   assert.equal(sent.conversation_id, "conv-99");
   assert.equal(sent.phone, "+14155550100");
+});
+
+test("replyToImessage posts conversation_id and agent_identity_id to Inkbox", async (t) => {
+  process.env.INKBOX_API_KEY = "test-inkbox-key";
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const req = new Request(input, init);
+      const url = new URL(req.url);
+      assert.equal(url.origin + url.pathname, "https://inkbox.ai/api/v1/imessage/messages");
+      assert.equal(url.searchParams.get("agent_identity_id"), "ident-123");
+      assert.equal(req.headers.get("Idempotency-Key"), "reply-msg-99");
+      const body = await req.json();
+      assert.deepEqual(body, {
+        conversation_id: "conv-abc",
+        text: "Got it!",
+      });
+      return Response.json({
+        message: { id: "out-2", conversation_id: "conv-abc" },
+      });
+    },
+  );
+
+  const sent = await replyToImessage({
+    conversationId: "conv-abc",
+    body: "Got it!",
+    idempotencyKey: "reply-msg-99",
+    agentIdentityId: "ident-123",
+  });
+  assert.equal(sent.id, "out-2");
+  assert.equal(sent.conversation_id, "conv-abc");
 });
 
 test("update_order blocks invalid status jumps and decide_quote rejects expired quotes", async () => {
