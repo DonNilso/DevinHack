@@ -2,6 +2,7 @@ import "@/app/workspace.css";
 import { Rail } from "@/components/rail";
 import { TopBar } from "@/components/top-bar";
 import { DemoAccess } from "@/components/action";
+import { AssistantWidget } from "@/components/assistant-widget";
 import { session } from "@/lib/db";
 import { getShellMeta } from "@/lib/cache";
 import { demoWritesEnabled } from "@/lib/demo-policy";
@@ -31,6 +32,7 @@ export default async function Layout({
           <DemoAccess readOnly={!demoWritesEnabled()}>{children}</DemoAccess>
         </div>
       </div>
+      <AssistantWidget />
     </div>
   );
 }
