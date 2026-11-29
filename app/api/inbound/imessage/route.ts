@@ -1,5 +1,6 @@
 import { verifyWebhook } from "@inkbox/sdk";
 import { exporterReply } from "@/lib/inbound";
+export const maxDuration = 120;
 export async function POST(req: Request) {
   const secret = process.env.INKBOX_WEBHOOK_SECRET;
   if (!secret) return new Response("Inkbox not configured", { status: 503 });

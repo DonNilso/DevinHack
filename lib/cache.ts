@@ -11,7 +11,15 @@ const cacheOptions = {
 };
 
 export function invalidateWorkspaceCache() {
-  revalidateTag(WORKSPACE_CACHE_TAG, { expire: 0 });
+  try {
+    revalidateTag(WORKSPACE_CACHE_TAG, { expire: 0 });
+  } catch (e) {
+    if (
+      !(e instanceof Error) ||
+      !e.message.includes("static generation store missing")
+    )
+      throw e;
+  }
 }
 
 export const getExporterProfile = unstable_cache(

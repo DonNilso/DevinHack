@@ -4,7 +4,8 @@ import { evaluate } from "./ai";
 import { invalidateWorkspaceCache } from "./cache";
 import { admin, checked } from "./db";
 import { stableId } from "./ids";
-import { bankRecipient } from "./delivery";
+import { bankRecipient, sendImessage } from "./delivery";
+import { runImessageAssistant } from "./imessage-agent";
 export const appReference = (s: string) =>
   s.match(/\[TP:([0-9a-f-]{36})\]/i)?.[1]?.toLowerCase();
 export async function bankReply(email: unknown) {
@@ -178,15 +179,31 @@ export async function exporterReply(payload: unknown) {
         id: z.string(),
         conversation_id: z.string(),
         direction: z.literal("inbound"),
-        remote_number: z.string(),
+        remote_number: z.string().nullable(),
         content: z.string().nullable(),
-        is_group: z.boolean(),
+        is_group: z.boolean().optional().default(false),
         reply_to_message_id: z.string().nullable().optional(),
       }),
     })
     .parse(e.data);
   if (m.is_group) return "Unmatched group";
+  if (!m.remote_number) return "Missing sender";
+
   const service = admin();
+  const inboundId = stableId("inbound-imessage", m.id);
+  const replyId = stableId("outbound-imessage-reply", m.id);
+
+  const [alreadyRepliedRes, priorInboundRes] = await Promise.all([
+    service.from("messages").select("id").eq("id", replyId).maybeSingle(),
+    service
+      .from("messages")
+      .select("id,order_id,parsed")
+      .eq("id", inboundId)
+      .maybeSingle(),
+  ]);
+  if (checked(alreadyRepliedRes)) return "Already processed";
+  const priorInbound = checked(priorInboundRes);
+
   let query = service
     .from("messages")
     .select("order_id,parsed,external_id")
@@ -200,36 +217,128 @@ export async function exporterReply(payload: unknown) {
     query = query.eq("external_id", m.reply_to_message_id);
   const ref = m.content?.match(/TP:([0-9a-f-]{36})/i)?.[1];
   if (ref) query = query.contains("parsed", { application_id: ref });
-  const ids = [...new Set((checked(await query) ?? []).map((v) => v.order_id))];
-  if (ids.length !== 1) return "Ambiguous or unknown order";
-  const id = stableId("inbound-imessage", m.id),
-    o = checked(
-      await service.from("orders").select("status").eq("id", ids[0]).single(),
-    );
-  checked(
-    await service.from("messages").upsert(
-      {
-        id,
-        order_id: ids[0],
-        channel: "imessage",
-        direction: "inbound",
-        sender_type: "exporter",
-        body: m.content ?? "[Media message]",
-        external_id: m.id,
-        parsed: { conversation_id: m.conversation_id },
-      },
-      { onConflict: "id", ignoreDuplicates: true },
+  const ids = [
+    ...new Set(
+      (checked(await query) ?? [])
+        .filter((v) => !v.parsed?.general_chat)
+        .map((v) => v.order_id),
     ),
-  );
-  checked(
-    await service.from("order_events").insert({
-      order_id: ids[0],
-      event_type: "exporter_imessage",
-      from_status: o?.status,
-      to_status: o?.status,
-      payload: { action: "exporter_imessage", message_id: id },
-    }),
-  );
+  ];
+  const linkedOrderId = ids.length === 1 ? ids[0] : null;
+
+  let replyText: string;
+  let editsMade: string[];
+  let targetOrderId: string | null;
+  let isGeneralChat: boolean;
+
+  if (typeof priorInbound?.parsed?.reply_text === "string") {
+    replyText = priorInbound.parsed.reply_text;
+    editsMade = Array.isArray(priorInbound.parsed.edits_made)
+      ? priorInbound.parsed.edits_made
+      : [];
+    targetOrderId = priorInbound.order_id ?? linkedOrderId;
+    isGeneralChat = Boolean(priorInbound.parsed.general_chat);
+  } else {
+    const assistant = await runImessageAssistant(
+      {
+        message: m.content ?? "[Media message]",
+        conversationId: m.conversation_id,
+        remoteNumber: m.remote_number,
+        inboundExternalId: m.id,
+        linkedOrderId,
+      },
+      { invalidateCache: invalidateWorkspaceCache },
+    );
+    replyText = assistant.reply;
+    editsMade = assistant.editsMade;
+    isGeneralChat = !assistant.touchedOrderId && !linkedOrderId;
+    targetOrderId = assistant.touchedOrderId ?? linkedOrderId;
+    if (!targetOrderId) {
+      const latestOrder = checked(
+        await service
+          .from("orders")
+          .select("id")
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+      );
+      targetOrderId = latestOrder?.id ?? null;
+    }
+
+    if (targetOrderId) {
+      checked(
+        await service.from("messages").upsert(
+          {
+            id: inboundId,
+            order_id: targetOrderId,
+            channel: "imessage",
+            direction: "inbound",
+            sender_type: "exporter",
+            body: m.content ?? "[Media message]",
+            external_id: m.id,
+            parsed: {
+              conversation_id: m.conversation_id,
+              sender: m.remote_number,
+              general_chat: isGeneralChat,
+              reply_text: replyText,
+              edits_made: editsMade,
+            },
+          },
+          { onConflict: "id" },
+        ),
+      );
+    }
+  }
+
+  const sent = await sendImessage(m.remote_number, replyText, `reply-${m.id}`);
+
+  if (targetOrderId) {
+    checked(
+      await service.from("messages").upsert(
+        {
+          id: replyId,
+          order_id: targetOrderId,
+          channel: "imessage",
+          direction: "outbound",
+          sender_type: "agent",
+          subject: "Assistant reply",
+          body: sent.text,
+          external_id: sent.id,
+          parsed: {
+            conversation_id: sent.conversation_id,
+            recipient: sent.phone,
+            in_reply_to: m.id,
+            general_chat: isGeneralChat,
+            edits_made: editsMade,
+          },
+        },
+        { onConflict: "id", ignoreDuplicates: true },
+      ),
+    );
+    if (linkedOrderId) {
+      const o = checked(
+        await service
+          .from("orders")
+          .select("status")
+          .eq("id", linkedOrderId)
+          .maybeSingle(),
+      );
+      checked(
+        await service.from("order_events").insert({
+          order_id: linkedOrderId,
+          event_type: "exporter_imessage",
+          from_status: o?.status ?? null,
+          to_status: o?.status ?? null,
+          payload: {
+            action: "exporter_imessage",
+            message_id: inboundId,
+            reply_message_id: replyId,
+          },
+        }),
+      );
+    }
+  }
+
   invalidateWorkspaceCache();
-  return "Reply recorded";
+  return "Assistant replied";
 }
