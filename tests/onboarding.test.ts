@@ -67,3 +67,10 @@ test("ownership totals ignore floating-point drift", () => {
     100,
   );
 });
+test("ownership totals still flag shares just over 100%", () => {
+  assert.ok(
+    ownershipTotal(
+      ["50", "50.0000002"].map((share) => ({ name: "x", share })),
+    ) > 100,
+  );
+});
