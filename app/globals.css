@@ -332,7 +332,8 @@ small,
   min-height: 100svh;
   display: flex;
   flex-direction: column;
-  padding: 0 clamp(22px, 5vw, 82px);
+  /* Header, content and footer share one 1200px column on wide screens. */
+  padding: 0 max(clamp(22px, 5vw, 82px), calc((100% - 1200px) / 2));
 }
 .landing header {
   height: 88px;
@@ -486,7 +487,7 @@ small,
   display: grid;
   gap: 20px;
   width: 100%;
-  margin-top: 24px;
+  max-width: var(--tp-form-width, 880px);
 }
 .mode-switch {
   display: inline-grid;

@@ -78,6 +78,7 @@ export async function bankReply(email: unknown) {
   if (!["sent", "quoted"].includes(a.status)) {
     if (a.status === "draft")
       throw new Error("Application dispatch not yet recorded.");
+    invalidateWorkspaceCache();
     return "Thread updated";
   }
   const parsed = await evaluate(
@@ -256,11 +257,14 @@ export async function exporterReply(payload: unknown) {
     editsMade = assistant.editsMade;
     isGeneralChat = !assistant.touchedOrderId && !linkedOrderId;
     targetOrderId = assistant.touchedOrderId ?? linkedOrderId;
-    if (!targetOrderId) {
+    if (!targetOrderId && assistant.exporterId) {
+      // messages.order_id is mandatory, so general chat is filed on the
+      // resolved exporter's most recent order (never another exporter's).
       const latestOrder = checked(
         await service
           .from("orders")
           .select("id")
+          .eq("exporter_id", assistant.exporterId)
           .order("created_at", { ascending: false })
           .limit(1)
           .maybeSingle(),

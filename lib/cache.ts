@@ -237,6 +237,56 @@ export const getInboxData = unstable_cache(
   cacheOptions,
 );
 
+export const getInboxThreadsData = unstable_cache(
+  async () => {
+    const { client } = await demoAccount();
+    const orders =
+      checked(
+        await client
+          .from("orders")
+          .select("*")
+          .order("created_at", { ascending: false }),
+      ) ?? [];
+    const ids = orders.map((o) => o.id);
+    const [messagesRes, docsRes, recsRes, appsRes] = ids.length
+      ? await Promise.all([
+          client
+            .from("messages")
+            .select("*")
+            .in("order_id", ids)
+            .order("created_at", { ascending: true }),
+          client
+            .from("documents")
+            .select("id,order_id,filename,kind,created_at")
+            .in("order_id", ids)
+            .order("created_at", { ascending: true }),
+          client
+            .from("recommendations")
+            .select("order_id,rationale,created_at")
+            .in("order_id", ids),
+          client
+            .from("applications")
+            .select("id,order_id,status,sent_at,form_document_id")
+            .in("order_id", ids),
+        ])
+      : [
+          { data: [], error: null },
+          { data: [], error: null },
+          { data: [], error: null },
+          { data: [], error: null },
+        ];
+    return {
+      orders,
+      messages: checked(messagesRes) ?? [],
+      docs: checked(docsRes) ?? [],
+      recs: checked(recsRes) ?? [],
+      apps: checked(appsRes) ?? [],
+    };
+  },
+  ["workspace-inbox-threads"],
+  cacheOptions,
+);
+
 export const getShellMeta = unstable_cache(
   async () => {
     const { client } = await demoAccount();

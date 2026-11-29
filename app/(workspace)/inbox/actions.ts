@@ -25,12 +25,14 @@ export async function sendInboxNote(
     const service = admin();
     const ins = await service.from("messages").insert({
       order_id: order.id,
-      channel: "note",
+      channel: "in_app",
       direction: "outbound",
       sender_type: "exporter",
-      from_address: exp.trade_name ?? exp.legal_name,
-      to_address: "note",
+      subject: "Workspace note",
       body,
+      parsed: {
+        sender_name: exp.trade_name ?? exp.legal_name,
+      },
     });
     if (ins.error) throw new Error(ins.error.message);
     invalidateWorkspaceCache();
