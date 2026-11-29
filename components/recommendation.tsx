@@ -1,34 +1,28 @@
-import { checked, db } from "@/lib/db";
+import { type Role } from "@/lib/db";
 import { label } from "@/lib/utils";
 import { Action } from "./action";
 import { recommend } from "@/app/(workspace)/orders/[id]/recommend";
 import { Confirmation } from "./confirmation";
-import { session } from "@/lib/db";
-export async function Recommendation({
+type Row = Record<string, any>;
+export function Recommendation({
   orderId,
+  role,
+  orderStatus,
+  exporterConfirmed,
+  recommendation: row,
+  latestApp,
+  exporter,
   canRequest,
 }: {
   orderId: string;
+  role: Role;
+  orderStatus: string;
+  exporterConfirmed: boolean;
+  recommendation: Row | null;
+  latestApp: Row | null;
+  exporter: Row | null;
   canRequest: boolean;
 }) {
-  const client = await db(),
-    { role } = await session(),
-    order = checked(
-      await client
-        .from("orders")
-        .select("status,exporter_confirmed_at")
-        .eq("id", orderId)
-        .single(),
-    );
-  const row = checked(
-    await client
-      .from("recommendations")
-      .select("*")
-      .eq("order_id", orderId)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-  );
   return (
     <>
       <section className="card stack">
@@ -71,8 +65,13 @@ export async function Recommendation({
           <p>No recommendation yet.</p>
         )}
       </section>
-      {role === "exporter" && order?.status === "recommended" && (
-        <Confirmation id={orderId} confirmed={!!order.exporter_confirmed_at} />
+      {role === "exporter" && orderStatus === "recommended" && (
+        <Confirmation
+          id={orderId}
+          confirmed={exporterConfirmed}
+          latestApp={latestApp}
+          exporter={exporter}
+        />
       )}
     </>
   );

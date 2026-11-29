@@ -1,15 +1,20 @@
 import { Action } from "./action";
 import { confirm } from "@/app/(workspace)/review/actions";
 import { Pack } from "./pack";
+type Row = Record<string, any>;
 export function Confirmation({
   id,
   confirmed,
+  latestApp,
+  exporter,
 }: {
   id: string;
   confirmed: boolean;
+  latestApp: Row | null;
+  exporter: Row | null;
 }) {
   return confirmed ? (
-    <Pack id={id} />
+    <Pack id={id} app={latestApp} exporter={exporter} />
   ) : (
     <section className="card stack">
       <h2>Exporter confirmation</h2>
