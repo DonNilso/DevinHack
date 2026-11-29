@@ -87,9 +87,8 @@ export const formatOwners = (owners: Owner[]) =>
     .map((o) => (o.share ? `${o.name} (${o.share}%)` : o.name))
     .join("; ");
 export const ownershipTotal = (owners: Owner[]) =>
-  Math.round(
-    owners.reduce((sum, o) => sum + (Number(o.share) || 0), 0) * 1e6,
-  ) / 1e6;
+  Math.round(owners.reduce((sum, o) => sum + (Number(o.share) || 0), 0) * 1e6) /
+  1e6;
 
 // The connect action reports its seeded summary inside a notice string.
 export function parseSourceNotice(notice: string | undefined) {
