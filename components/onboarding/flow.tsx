@@ -53,6 +53,11 @@ function initial(exporter: Exporter | null): Saved {
         source: p.source,
       }))
     : owners.map(() => ({}));
+  const savedSig = exporter?.score_explanation?.authorised_signatory?.trim();
+  const savedSigName = savedSig?.split(",")[0]?.trim().toLowerCase();
+  const restoredSigIndex = savedSigName
+    ? owners.findIndex((o) => o.name.trim().toLowerCase() === savedSigName)
+    : -1;
   return {
     identity: Object.fromEntries(
       Object.keys(identityFields).map((k) => [
@@ -77,7 +82,7 @@ function initial(exporter: Exporter | null): Saved {
     uploads: {},
     owners,
     ownerMeta,
-    signatoryIndex: 0,
+    signatoryIndex: restoredSigIndex >= 0 ? restoredSigIndex : 0,
     notifyChannels: Array.isArray(exporter?.score_explanation?.notify_channels)
       ? exporter.score_explanation.notify_channels
       : ["email", "imessage"],
