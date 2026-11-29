@@ -65,7 +65,14 @@ export async function connect(_: Result, data: FormData): Promise<Result> {
     return failure(e);
   }
 }
-export async function runChecks(_: Result, data: FormData): Promise<Result> {
+export async function runChecks(_: Result, data: FormData) {
+  return checks(data, "/profile");
+}
+// Same checks, finishing on the onboarding passport step.
+export async function verify(_: Result, data: FormData) {
+  return checks(data, "/onboard?step=4");
+}
+async function checks(data: FormData, done: string): Promise<Result> {
   try {
     requireDemoWrites();
     const exp = await myExporter();
@@ -140,5 +147,5 @@ export async function runChecks(_: Result, data: FormData): Promise<Result> {
   } catch (e) {
     return failure(e);
   }
-  redirect("/profile");
+  redirect(done);
 }
