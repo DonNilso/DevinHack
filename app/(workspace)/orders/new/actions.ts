@@ -81,6 +81,93 @@ export async function upload(_: Result, form: FormData): Promise<Result> {
     return failure(e);
   }
 }
+export async function createManual(_: Result, form: FormData): Promise<Result> {
+  try {
+    requireDemoWrites();
+    const exp = await myExporter();
+    if (!exp) throw new Error("Complete onboarding first.");
+    const client = await db();
+    const kind = z.enum(["lc", "contract"]).parse(form.get("kind"));
+    const str = (k: string) => String(form.get(k) ?? "").trim();
+    const optDate = (k: string) => {
+      const v = str(k);
+      return v ? z.iso.date().parse(v) : null;
+    };
+    const lc = lcSchema.parse({
+      lc_number: z
+        .string()
+        .min(1, "Enter an LC or contract reference.")
+        .parse(str("lc_number")),
+      buyer_name: z
+        .string()
+        .min(1, "Enter the buyer name.")
+        .parse(str("buyer_name")),
+      buyer_address: str("buyer_address"),
+      beneficiary_name: str("beneficiary_name") || exp.legal_name,
+      beneficiary_address: exp.address ?? "",
+      issuing_bank: str("issuing_bank"),
+      advising_bank: str("advising_bank"),
+      currency: z
+        .string()
+        .regex(/^[A-Z]{3}$/, "Select a 3-letter currency.")
+        .parse(str("currency").toUpperCase()),
+      amount: z.coerce
+        .number()
+        .positive("Enter a positive order amount.")
+        .parse(form.get("amount")),
+      expiry_date: optDate("expiry_date"),
+      shipment_date: optDate("shipment_date"),
+      iec_in_47a: str("iec_in_47a"),
+      invoice_number: str("invoice_number"),
+      invoice_date: null,
+      incoterms: str("incoterms"),
+      goods: str("goods"),
+      hs_code: str("hs_code"),
+      port_loading: str("port_loading"),
+      port_discharge: str("port_discharge"),
+      origin: "INDIA",
+      documents_required: [],
+      extra_mt700: [],
+      confidence: 1,
+      discrepancies: [],
+    });
+    const id = crypto.randomUUID();
+    checked(
+      await client.from("orders").insert({
+        id,
+        exporter_id: exp.id,
+        doc_type: kind,
+        status: "uploaded",
+        lc_number: lc.lc_number,
+        buyer_name: lc.buyer_name,
+        currency: lc.currency,
+        amount: lc.amount,
+        extracted_fields: lc,
+        extraction_confidence: 1,
+        discrepancies: discrepancies(lc, {
+          legal_name: exp.legal_name,
+          iec_code: exp.iec_code,
+        }),
+      }),
+    );
+    await event(admin(), id, null, "uploaded", {
+      action: "manual_entry",
+      kind,
+    });
+    try {
+      await screenOrder(id);
+      await compareOptions(id);
+    } catch (e) {
+      const detail = failure(e);
+      return {
+        error: `Order ${id} is saved. Open Orders to retry the incomplete checks: ${detail.error}`,
+      };
+    }
+    redirect(`/orders/${id}`);
+  } catch (e) {
+    return failure(e);
+  }
+}
 export async function screenParties(
   _: Result,
   form: FormData,
