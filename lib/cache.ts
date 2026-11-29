@@ -76,7 +76,7 @@ export const getDashboardData = unstable_cache(
       ids.length
         ? client
             .from("recommendations")
-            .select("order_id,recommended_product")
+            .select("order_id,recommended_product,options,rationale")
             .in("order_id", ids)
         : Promise.resolve({ data: [], error: null }),
       apps.length
