@@ -8,7 +8,9 @@ import {
 import { Button } from "./ui/button";
 export type Result = { error?: string; notice?: string };
 const DemoReadOnly = createContext(false);
-export const useDemoReadOnly = () => useContext(DemoReadOnly);
+export function useDemoReadOnly() {
+  return useContext(DemoReadOnly);
+}
 export function DemoAccess({
   readOnly,
   children,

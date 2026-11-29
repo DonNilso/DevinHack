@@ -1,99 +1,86 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import {
-  Command,
-  Layers3,
-  LayoutDashboard,
-  Files,
+  Columns3,
   Inbox,
-  ScanLine,
+  Layers3,
+  TrendingUp,
   UserRound,
-  Settings,
-  Landmark,
 } from "lucide-react";
-import type { Role } from "@/lib/db";
-export function Rail({ role }: { role: Role }) {
+
+export function Rail({
+  ordersBadge = 0,
+  inboxBadge = 0,
+  initials = "RS",
+}: {
+  ordersBadge?: number;
+  inboxBadge?: number;
+  initials?: string;
+}) {
+  const path = usePathname();
   const items = [
-    { url: "/", name: "Dashboard", Icon: LayoutDashboard },
     {
-      url: "/orders",
-      name: role === "bank" ? "Applications" : "Orders",
-      Icon: role === "bank" ? Landmark : Files,
+      url: "/",
+      name: "Orders",
+      Icon: Columns3,
+      badge: ordersBadge,
+      active: path === "/" || path.startsWith("/orders"),
     },
-    { url: "/inbox", name: "Inbox", Icon: Inbox },
-    ...(role === "analyst"
-      ? [{ url: "/review", name: "Review", Icon: ScanLine }]
-      : []),
-    ...(role === "exporter"
-      ? [{ url: "/profile", name: "Profile", Icon: UserRound }]
-      : []),
-    { url: "/settings", name: "Settings", Icon: Settings },
+    {
+      url: "/cash",
+      name: "Cash",
+      Icon: TrendingUp,
+      badge: 0,
+      active: path === "/cash" || path.startsWith("/cash/"),
+    },
+    {
+      url: "/inbox",
+      name: "Inbox",
+      Icon: Inbox,
+      badge: inboxBadge,
+      active: path === "/inbox" || path.startsWith("/inbox/"),
+    },
+    {
+      url: "/profile",
+      name: "Profile",
+      Icon: UserRound,
+      badge: 0,
+      active:
+        path === "/profile" ||
+        path.startsWith("/profile/") ||
+        path === "/onboard",
+    },
   ];
-  const path = usePathname(),
-    dialog = useRef<HTMLDialogElement>(null),
-    [q, setQ] = useState("");
-  useEffect(() => {
-    function key(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        if (dialog.current?.open) dialog.current.close();
-        else dialog.current?.showModal();
-      }
-    }
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, []);
+
   return (
-    <>
-      <nav className="rail" aria-label="Workspace">
-        <Link href="/" className="mark" aria-label="Tradepassport">
-          <Layers3 />
-        </Link>
-        {items.map(({ url, name, Icon }) => (
-          <Link
-            key={url}
-            href={url}
-            className={`rail-item ${path === url || (url !== "/" && path.startsWith(url + "/")) ? "active" : ""}`}
-            aria-label={name}
-            title={name}
-          >
-            <Icon />
-            <span>{name}</span>
-          </Link>
-        ))}
-        <button
-          className="rail-item palette-key"
-          aria-label="Command palette"
-          onClick={() => dialog.current?.showModal()}
+    <nav className="tp-rail" aria-label="Sections">
+      <Link href="/" className="tp-mark" aria-label="Tradepassport">
+        <Layers3 size={20} strokeWidth={1.75} />
+      </Link>
+      {items.map(({ url, name, Icon, badge, active }) => (
+        <Link
+          key={url}
+          href={url}
+          className="tp-nav"
+          aria-current={active ? "page" : undefined}
         >
-          <Command />
-        </button>
-      </nav>
-      <dialog ref={dialog}>
-        <div className="between">
-          <strong>Go to workspace</strong>
-          <button onClick={() => dialog.current?.close()}>Close</button>
-        </div>
-        <input
-          aria-label="Search pages"
-          placeholder="Search pages…"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-        {items
-          .filter((x) => x.name.toLowerCase().includes(q.toLowerCase()))
-          .map((x) => (
-            <Link
-              key={x.url}
-              href={x.url}
-              onClick={() => dialog.current?.close()}
-            >
-              {x.name}
-            </Link>
-          ))}
-      </dialog>
-    </>
+          <span className="tp-box">
+            <Icon size={22} strokeWidth={1.6} />
+            {badge > 0 && <span className="tp-badge">{badge}</span>}
+          </span>
+          {name}
+        </Link>
+      ))}
+      <div className="tp-grow" />
+      <Link
+        href="/settings"
+        className="tp-avatar"
+        title="Account settings"
+        aria-label="Account settings"
+      >
+        {initials}
+      </Link>
+    </nav>
   );
 }
