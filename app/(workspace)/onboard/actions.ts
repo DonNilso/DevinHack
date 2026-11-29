@@ -323,7 +323,12 @@ export async function removeDocument(
     );
     if (!doc) return { ok: true };
     if (doc.storage_path) {
-      await service.storage.from(doc.bucket).remove([doc.storage_path]);
+      const removed = await service.storage
+        .from(doc.bucket)
+        .remove([doc.storage_path]);
+      if (removed.error) {
+        return { ok: false, error: "Could not remove stored file." };
+      }
     }
     checked(
       await service
