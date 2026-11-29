@@ -260,7 +260,17 @@ export function VerificationStep({
         if (blocked) return;
         setError(undefined);
         start(async () => {
-          const result = await call(run, { owners: text });
+          const sigOwner = owners[signatoryIndex]?.name?.trim() || "";
+          const sigRole = ownerMeta[signatoryIndex]?.role?.trim() || "";
+          const signatoryLabel = sigOwner
+            ? sigRole
+              ? `${sigOwner}, ${sigRole}`
+              : sigOwner
+            : "";
+          const result = await call(run, {
+            owners: text,
+            ...(signatoryLabel ? { authorised_signatory: signatoryLabel } : {}),
+          });
           if (result.error) {
             setError(result.error);
             // A recorded screening result changes the profile on record.

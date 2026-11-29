@@ -84,6 +84,13 @@ async function checks(data: FormData, done: string): Promise<Result> {
       .min(1, "Enter beneficial owners.")
       .max(1000)
       .parse(data.get("owners") ?? exp.score_explanation?.owners);
+    const rawSignatory =
+      data.get("authorised_signatory") ??
+      exp.score_explanation?.authorised_signatory;
+    const authorised_signatory =
+      typeof rawSignatory === "string" && rawSignatory.trim()
+        ? rawSignatory.trim().slice(0, 200)
+        : undefined;
     const service = admin();
     const rawSummaries = await Promise.all(
       Object.entries(connectors).map(async ([kind, c]) => {
@@ -166,7 +173,11 @@ async function checks(data: FormData, done: string): Promise<Result> {
           ),
           credit_score: score.score,
           credit_limit: score.credit_limit_inr,
-          score_explanation: { ...score, owners },
+          score_explanation: {
+            ...score,
+            owners,
+            ...(authorised_signatory ? { authorised_signatory } : {}),
+          },
         })
         .eq("id", exp.id)
         .select("id")

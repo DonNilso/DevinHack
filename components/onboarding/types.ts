@@ -52,6 +52,7 @@ export type Exporter = {
     reasons?: string[];
     missing_data?: string[];
     owners?: string;
+    authorised_signatory?: string;
   } | null;
 };
 export type SourceState = {
