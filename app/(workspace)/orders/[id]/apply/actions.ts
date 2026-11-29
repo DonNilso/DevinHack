@@ -177,19 +177,24 @@ export async function signAndSend(
       })
       .eq("id", o.id);
 
-    await service.from("messages").insert({
+    const msgIns = await service.from("messages").insert({
       order_id: o.id,
-      application_id: appId,
-      bank_id: bank.id,
       channel: "email",
       direction: "outbound",
       sender_type: "agent",
-      from_address: process.env.RESEND_FROM ?? "apply@tradepassport.dev",
-      to_address: to,
       subject: mail.subject,
       body: mail.body,
       external_id: mail.external_id,
+      parsed: {
+        application_id: appId,
+        bank_id: bank.id,
+        recipient: to,
+        from: process.env.RESEND_FROM ?? "apply@tradepassport.dev",
+      },
     });
+    if (msgIns.error) {
+      console.error("[apply] failed to log outbound email:", msgIns.error);
+    }
 
     await event(client, o.id, o.status, "applied", {
       action: "application_sent",
