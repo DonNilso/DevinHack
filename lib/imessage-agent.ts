@@ -772,17 +772,6 @@ export async function executeAgentTool(
         await service.from("quotes").select("*").eq("id", quote_id).single(),
       );
       if (!quote) return { error: `Quote ${quote_id} not found.` };
-      if (["accepted", "declined", "expired"].includes(quote.status)) {
-        return { error: `Quote ${quote_id} is already ${quote.status}.` };
-      }
-      if (
-        decision === "accepted" &&
-        quote.valid_until &&
-        String(quote.valid_until).slice(0, 10) <
-          new Date().toISOString().slice(0, 10)
-      ) {
-        return { error: "This quote has expired and cannot be accepted." };
-      }
       const app = checked(
         await service
           .from("applications")
@@ -805,18 +794,36 @@ export async function executeAgentTool(
           error: "Application is not currently awaiting a quote decision.",
         };
       }
+      const recoveringPartialSave = quote.status === decision;
+      if (
+        !recoveringPartialSave &&
+        ["accepted", "declined", "expired"].includes(quote.status)
+      ) {
+        return { error: `Quote ${quote_id} is already ${quote.status}.` };
+      }
+      if (
+        !recoveringPartialSave &&
+        decision === "accepted" &&
+        quote.valid_until &&
+        String(quote.valid_until).slice(0, 10) <
+          new Date().toISOString().slice(0, 10)
+      ) {
+        return { error: "This quote has expired and cannot be accepted." };
+      }
 
-      const updatedQuote = checked(
-        await service
-          .from("quotes")
-          .update({ status: decision })
-          .eq("id", quote.id)
-          .eq("status", quote.status)
-          .select("id")
-          .maybeSingle(),
-      );
-      if (!updatedQuote) {
-        return { error: "Quote status changed concurrently; please retry." };
+      if (!recoveringPartialSave) {
+        const updatedQuote = checked(
+          await service
+            .from("quotes")
+            .update({ status: decision })
+            .eq("id", quote.id)
+            .eq("status", quote.status)
+            .select("id")
+            .maybeSingle(),
+        );
+        if (!updatedQuote) {
+          return { error: "Quote status changed concurrently; please retry." };
+        }
       }
       checked(
         await service
