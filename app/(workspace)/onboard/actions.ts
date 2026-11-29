@@ -185,8 +185,8 @@ export async function uploadDocument(form: FormData): Promise<UploadResult> {
       .slice(0, 40);
     const prefix = rawPrefix || kind;
     const pdf = form.get("file");
-    if (!(pdf instanceof File) || !pdf.size || pdf.size > 5 * 1024 * 1024) {
-      return { ok: false, error: "Select a PDF up to 5 MB." };
+    if (!(pdf instanceof File) || !pdf.size || pdf.size > 3 * 1024 * 1024) {
+      return { ok: false, error: "Select a PDF up to 3 MB." };
     }
     const bytes = Buffer.from(await pdf.arrayBuffer());
     if (bytes.subarray(0, 5).toString() !== "%PDF-") {

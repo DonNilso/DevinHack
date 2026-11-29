@@ -41,8 +41,8 @@ export function UploadRow({
   async function handleFile(file: File | undefined) {
     if (!file) return;
     setError(undefined);
-    if (file.size > 5 * 1024 * 1024) {
-      setError("Select a PDF up to 5 MB.");
+    if (file.size > 3 * 1024 * 1024) {
+      setError("Select a PDF up to 3 MB.");
       return;
     }
     if (!file.name.toLowerCase().endsWith(".pdf")) {
