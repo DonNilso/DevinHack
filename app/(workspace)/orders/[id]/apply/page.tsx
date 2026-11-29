@@ -242,7 +242,7 @@ export default async function ApplyPage({
 
   const sentApp = apps.find((a) => a.status !== "draft");
   const formDoc =
-    docs.find((d) => ["bandhan_form", "filled_form"].includes(d.kind)) ??
+    docs.find((d) => d.kind === "filled_form") ??
     apps
       .filter((a) => a.form_document_id)
       .map((a) => ({ id: a.form_document_id as string }))[0] ??

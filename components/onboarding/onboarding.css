@@ -1,5 +1,14 @@
+/* Same centered page column as .tp-body in workspace.css. */
 .ob {
   width: 100%;
+  max-width: calc(var(--tp-page-width, 1200px) + 64px);
+  margin: 0 auto;
+  padding: 28px 32px 48px;
+}
+@media (max-width: 720px) {
+  .ob {
+    padding: 20px 16px 32px;
+  }
 }
 .ob h1 {
   font-size: clamp(30px, 3vw, 40px);

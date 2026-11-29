@@ -257,7 +257,7 @@ export const getInboxThreadsData = unstable_cache(
             .order("created_at", { ascending: true }),
           client
             .from("documents")
-            .select("id,order_id,filename,kind,created_at")
+            .select("id,order_id,file_name,kind,created_at")
             .in("order_id", ids)
             .order("created_at", { ascending: true }),
           client

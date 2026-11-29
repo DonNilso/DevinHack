@@ -83,7 +83,7 @@ export async function prepare(_: Result, f: FormData): Promise<Result> {
         .select("matches")
         .eq("order_id", o.id)
         .eq("subject_type", "buyer")
-        .order("created_at", { ascending: false })
+        .order("checked_at", { ascending: false })
         .limit(1)
         .maybeSingle(),
     );

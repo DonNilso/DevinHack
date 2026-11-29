@@ -18,10 +18,14 @@ export default async function Order({
   const { order: o, screenings, recommendation, docs, events, apps, exp } =
     data;
   return (
-    <>
-      <p className="eyebrow">ORDER DOSSIER</p>
-      <h1>{displayOrder(o)}</h1>
-      <span className="pill blue">{label(o.status)}</span>
+    <div className="tp-body">
+      <div className="tp-titlerow">
+        <div>
+          <h1>{displayOrder(o)}</h1>
+          <p className="tp-lead">Order dossier</p>
+        </div>
+        <span className="pill blue">{label(o.status)}</span>
+      </div>
       <section className="card stack">
         <h2>Letter of credit</h2>
         <p>
@@ -74,6 +78,6 @@ export default async function Order({
         apps={apps}
         exporter={exp}
       />
-    </>
+    </div>
   );
 }

@@ -9,10 +9,15 @@ export default async function Review() {
   await requireRole("analyst");
   const rows = await getReviewQueueData();
   return (
-    <>
-      <p className="eyebrow">ANALYST DESK</p>
-      <h1>Review queue</h1>
-      <p>Only medium- and high-risk packs awaiting a decision.</p>
+    <div className="tp-body">
+      <div className="tp-titlerow">
+        <div>
+          <h1>Review queue</h1>
+          <p className="tp-lead">
+            Only medium- and high-risk packs awaiting a decision.
+          </p>
+        </div>
+      </div>
       {!rows?.length && (
         <div className="card">No flagged packs are waiting.</div>
       )}
@@ -76,6 +81,6 @@ export default async function Review() {
           </article>
         );
       })}
-    </>
+    </div>
   );
 }
