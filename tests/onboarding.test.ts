@@ -55,3 +55,7 @@ test("source summaries are read from the connect notice, never invented", () => 
   assert.equal(parseSourceNotice("Connected"), null);
   assert.equal(parseSourceNotice(undefined), null);
 });
+test("owner shares without a leading zero round-trip", () => {
+  const owners = [{ name: "Asha", share: ".5" }];
+  assert.deepEqual(parseOwners(formatOwners(owners)), owners);
+});

@@ -73,7 +73,7 @@ export function parseOwners(text: unknown): Owner[] {
     .map((part) => part.trim())
     .filter(Boolean)
     .map((part) => {
-      const m = part.match(/^(.*?)\s*\((\d+(?:\.\d+)?)\s*%\)$/);
+      const m = part.match(/^(.*?)\s*\((\d*\.?\d+)\s*%\)$/);
       return m ? { name: m[1].trim(), share: m[2] } : { name: part, share: "" };
     });
 }
