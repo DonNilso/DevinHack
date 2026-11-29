@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
@@ -39,10 +39,33 @@ export function DashboardBoard({
   const [view, setView] = useState<"board" | "cash">(initialView);
   const [query, setQuery] = useState(initialQuery);
 
+  useEffect(() => {
+    function onPopState() {
+      const params = new URLSearchParams(window.location.search);
+      setView(params.get("view") === "cash" ? "cash" : "board");
+      setQuery(params.get("q") ?? "");
+    }
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  function buildUrl(nextView: "board" | "cash", nextQuery: string) {
+    const params = new URLSearchParams();
+    if (nextView === "cash") params.set("view", "cash");
+    else if (nextQuery.trim()) params.set("q", nextQuery.trim());
+    const qs = params.toString();
+    return qs ? `/?${qs}` : "/";
+  }
+
   function switchView(next: "board" | "cash") {
+    if (next === view) return;
     setView(next);
-    const url = next === "cash" ? "/?view=cash" : "/";
-    window.history.replaceState(null, "", url);
+    window.history.pushState(null, "", buildUrl(next, query));
+  }
+
+  function updateQuery(next: string) {
+    setQuery(next);
+    window.history.replaceState(null, "", buildUrl(view, next));
   }
 
   const needle = query.trim().toLowerCase();
@@ -140,7 +163,7 @@ export function DashboardBoard({
               aria-label="Filter orders"
               name="q"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => updateQuery(e.target.value)}
               placeholder="Filter by buyer, order or LC…"
             />
             <button type="submit" className="button secondary">
