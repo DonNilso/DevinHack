@@ -2,8 +2,9 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { env } from "./config";
+import { discrepancies, lcSchema } from "./lc";
 import { admin } from "./supabase";
-import { cashWindow, nextAction } from "./tracker";
+import { advanceTo, cashWindow, nextAction } from "./tracker";
 
 function checked<T>(r: { data: T; error: { message: string } | null }): T {
   if (r.error) throw new Error(r.error.message);
@@ -528,15 +529,69 @@ export async function executeAgentTool(
         patch.currency = input.currency.toUpperCase();
         efPatch.currency = input.currency.toUpperCase();
       }
-      if (input.status !== undefined) patch.status = input.status;
       if (input.expected_payment_date !== undefined) {
         efPatch.expected_payment_date = input.expected_payment_date;
       }
       if (Object.keys(efPatch).length) {
-        patch.extracted_fields = {
+        const activeApps =
+          checked(
+            await service
+              .from("applications")
+              .select("id,status")
+              .eq("order_id", order.id)
+              .in("status", ["draft", "sent", "quoted", "accepted"]),
+          ) ?? [];
+        if (activeApps.length) {
+          return {
+            error:
+              "LC fields cannot be edited after a bank application pack has been prepared or sent.",
+          };
+        }
+        const merged = {
           ...(order.extracted_fields ?? {}),
           ...efPatch,
         };
+        const parsedLc = lcSchema.safeParse(merged);
+        if (!parsedLc.success) {
+          return {
+            error: `Invalid LC fields: ${parsedLc.error.issues
+              .map((i) => `${i.path.join(".") || "field"}: ${i.message}`)
+              .join("; ")}`,
+          };
+        }
+        patch.extracted_fields = parsedLc.data;
+        patch.discrepancies = discrepancies(parsedLc.data, {
+          legal_name: exporter.legal_name ?? "",
+          iec_code: exporter.iec_code ?? "",
+        });
+      }
+      if (input.status !== undefined && input.status !== order.status) {
+        if (input.status === "cancelled") {
+          if (order.status === "repaid") {
+            return { error: "A repaid order cannot be cancelled." };
+          }
+          patch.status = "cancelled";
+        } else if (advanceTo[order.status] === input.status) {
+          const acceptedApp = checked(
+            await service
+              .from("applications")
+              .select("id")
+              .eq("order_id", order.id)
+              .eq("status", "accepted")
+              .limit(1)
+              .maybeSingle(),
+          );
+          if (!acceptedApp) {
+            return {
+              error: `Cannot advance order to "${input.status}" before a bank quote is accepted.`,
+            };
+          }
+          patch.status = input.status;
+        } else {
+          return {
+            error: `Cannot change order status directly from "${order.status}" to "${input.status}".`,
+          };
+        }
       }
       if (!Object.keys(patch).length) {
         return { error: "No fields were provided to update." };
@@ -576,24 +631,33 @@ export async function executeAgentTool(
 
     case "create_order": {
       const input = createOrderSchema.parse(rawInput);
-      const extractedFields: Record<string, unknown> = {
-        buyer_name: input.buyer_name,
+      const lc = lcSchema.parse({
         lc_number: input.lc_number,
-        amount: input.amount,
+        buyer_name: input.buyer_name,
+        buyer_address: "",
+        beneficiary_name: exporter.legal_name ?? "",
+        beneficiary_address: exporter.address ?? "",
+        issuing_bank: input.issuing_bank ?? "",
+        advising_bank: input.advising_bank ?? "",
         currency: input.currency.toUpperCase(),
-      };
-      if (input.goods) extractedFields.goods = input.goods;
-      if (input.shipment_date)
-        extractedFields.shipment_date = input.shipment_date;
-      if (input.expiry_date) extractedFields.expiry_date = input.expiry_date;
-      if (input.invoice_number)
-        extractedFields.invoice_number = input.invoice_number;
-      if (input.incoterms) extractedFields.incoterms = input.incoterms;
-      if (input.issuing_bank) extractedFields.issuing_bank = input.issuing_bank;
-      if (input.advising_bank)
-        extractedFields.advising_bank = input.advising_bank;
-      if (input.expected_payment_date)
-        extractedFields.expected_payment_date = input.expected_payment_date;
+        amount: input.amount,
+        expiry_date: input.expiry_date ?? null,
+        shipment_date: input.shipment_date ?? null,
+        expected_payment_date: input.expected_payment_date ?? null,
+        iec_in_47a: exporter.iec_code ?? "",
+        invoice_number: input.invoice_number ?? "",
+        invoice_date: null,
+        incoterms: input.incoterms ?? "",
+        goods: input.goods ?? "",
+        hs_code: "",
+        port_loading: "",
+        port_discharge: "",
+        origin: "INDIA",
+        documents_required: [],
+        extra_mt700: [],
+        confidence: 1,
+        discrepancies: [],
+      });
 
       const created = checked(
         await service
@@ -602,14 +666,17 @@ export async function executeAgentTool(
             id: crypto.randomUUID(),
             exporter_id: exporter.id,
             doc_type: "lc",
-            buyer_name: input.buyer_name,
-            lc_number: input.lc_number,
-            amount: input.amount,
-            currency: input.currency.toUpperCase(),
+            buyer_name: lc.buyer_name,
+            lc_number: lc.lc_number,
+            amount: lc.amount,
+            currency: lc.currency,
             status: "uploaded",
-            extracted_fields: extractedFields,
+            extracted_fields: lc,
             extraction_confidence: 1,
-            discrepancies: [],
+            discrepancies: discrepancies(lc, {
+              legal_name: exporter.legal_name ?? "",
+              iec_code: exporter.iec_code ?? "",
+            }),
           })
           .select("*")
           .single(),
