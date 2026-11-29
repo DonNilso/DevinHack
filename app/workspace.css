@@ -96,6 +96,14 @@ body {
   color: var(--faint);
 }
 
+.tp-app input,
+.tp-app select,
+.tp-app textarea {
+  background: var(--bg);
+  color: var(--fg);
+  border-color: var(--line2);
+}
+
 .tp-rail {
   width: 76px;
   flex: none;
