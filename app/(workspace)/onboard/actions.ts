@@ -151,6 +151,12 @@ async function checks(data: FormData, done: string): Promise<Result> {
   redirect(done);
 }
 
+const EXTRACTABLE_KYC_SLOTS = new Set([
+  "gst_certificate",
+  "iec_certificate",
+  "udyam_certificate",
+]);
+
 const kycExtractSchema = z.object({
   legal_name: z.string().optional(),
   address: z.string().optional(),
@@ -206,8 +212,13 @@ export async function uploadDocument(form: FormData): Promise<UploadResult> {
         .select("id")
         .single(),
     );
+    const slot = String(form.get("slot") ?? "").toLowerCase();
     let extracted: Record<string, string> | undefined;
-    if (kind === "kyc" && process.env.ANTHROPIC_API_KEY?.trim()) {
+    if (
+      kind === "kyc" &&
+      EXTRACTABLE_KYC_SLOTS.has(slot) &&
+      process.env.ANTHROPIC_API_KEY?.trim()
+    ) {
       try {
         const parsed = await evaluate(
           kycExtractSchema,
