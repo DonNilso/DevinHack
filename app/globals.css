@@ -419,6 +419,72 @@ small,
 .login-card .button {
   width: 100%;
 }
+.control-shell {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 32px;
+  max-width: 1200px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 40px 0;
+}
+.control-intro {
+  display: grid;
+  gap: 10px;
+  max-width: 640px;
+}
+.control-intro h1 {
+  font-size: clamp(34px, 4.5vw, 52px);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+.control-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+.control-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  background: white;
+}
+.control-icon {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--soft);
+}
+.control-body {
+  display: grid;
+  gap: 8px;
+  flex: 1;
+}
+.control-body h2 {
+  font-size: 24px;
+  letter-spacing: -0.02em;
+}
+.control-body p:last-child {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.control-action .button {
+  width: 100%;
+}
+@media (max-width: 920px) {
+  .control-grid {
+    grid-template-columns: 1fr;
+  }
+}
 .landing footer {
   font-size: 10px;
   letter-spacing: 0.04em;
