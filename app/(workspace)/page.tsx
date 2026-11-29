@@ -1,46 +1,54 @@
 import Link from "next/link";
-import {
-  ArrowUpRight,
-  Columns3,
-  CalendarRange,
-  Plus,
-  SlidersHorizontal,
-} from "lucide-react";
+import { Plus } from "lucide-react";
 import { checked, myExporter, session } from "@/lib/db";
 import { displayOrder } from "@/lib/orders";
-import { cash, label } from "@/lib/utils";
-import { cashWindow, daysInStatus, nextAction } from "@/lib/tracker";
+import { cash } from "@/lib/utils";
+import { cashWindow, daysInStatus } from "@/lib/tracker";
+import { DashboardBoard, type BoardCard } from "@/components/dashboard-board";
 export default async function Dashboard({
   searchParams,
 }: {
   searchParams: Promise<{ view?: string; q?: string }>;
 }) {
-  const { role, client, bankId } = await session(),
-    { view, q } = await searchParams;
+  const [{ role, client, bankId }, { view, q }] = await Promise.all([
+    session(),
+    searchParams,
+  ]);
   let appQuery = client.from("applications").select("*");
   if (role === "bank") appQuery = appQuery.eq("bank_id", bankId);
-  const [appResult, exp] = await Promise.all([
+  const [appResult, exp, banksResult, initialOrdersResult] = await Promise.all([
     appQuery,
     role === "exporter" ? myExporter() : null,
+    client.from("banks").select("id,name"),
+    role !== "bank"
+      ? client
+          .from("orders")
+          .select("*")
+          .order("created_at", { ascending: false })
+      : null,
   ]);
-  const apps = checked(appResult) ?? [];
-  let orderQuery = client
-    .from("orders")
-    .select("*")
-    .order("created_at", { ascending: false });
-  if (role === "bank")
-    orderQuery = orderQuery.in(
-      "id",
-      apps.map((a) => a.order_id),
-    );
+  const apps = checked(appResult) ?? [],
+    banks = checked(banksResult) ?? [];
   const orders =
-      role === "bank" && !apps.length ? [] : (checked(await orderQuery) ?? []),
-    ids = orders.map((o) => o.id);
-  const [events, banks, recs, quotes] = await Promise.all([
+    role === "bank"
+      ? apps.length
+        ? (checked(
+            await client
+              .from("orders")
+              .select("*")
+              .in(
+                "id",
+                apps.map((a) => a.order_id),
+              )
+              .order("created_at", { ascending: false }),
+          ) ?? [])
+        : []
+      : (checked(initialOrdersResult!) ?? []);
+  const ids = orders.map((o) => o.id);
+  const [events, recs, quotes] = await Promise.all([
     ids.length
       ? client.from("order_events").select("*").in("order_id", ids)
       : Promise.resolve({ data: [], error: null }),
-    client.from("banks").select("id,name"),
     ids.length
       ? client
           .from("recommendations")
@@ -57,12 +65,27 @@ export default async function Dashboard({
           )
       : Promise.resolve({ data: [], error: null }),
   ]).then((r) => r.map((v) => checked(v) ?? []));
-  const cashItems = cashWindow(orders, apps, quotes, events),
-    filtered = orders.filter((o) =>
-      `${displayOrder(o)} ${o.buyer_name ?? ""} ${o.lc_number ?? ""}`
-        .toLowerCase()
-        .includes((q ?? "").toLowerCase()),
-    );
+  const now = new Date(),
+    todayStart = Date.parse(now.toISOString().slice(0, 10)),
+    cashItems = cashWindow(orders, apps, quotes, events, now);
+  const appByOrder = new Map(apps.map((a) => [a.order_id, a])),
+    bankById = new Map(banks.map((b) => [b.id, b.name])),
+    recByOrder = new Map(recs.map((r) => [r.order_id, r.recommended_product]));
+  const cards: BoardCard[] = orders.map((o) => {
+    const a = appByOrder.get(o.id);
+    return {
+      id: o.id,
+      status: o.status,
+      display: displayOrder(o),
+      buyerName: o.buyer_name ?? null,
+      lcNumber: o.lc_number ?? null,
+      bankName: a?.bank_id ? (bankById.get(a.bank_id) ?? null) : null,
+      product: a?.product ?? recByOrder.get(o.id) ?? null,
+      amount: a?.amount ?? o.amount ?? null,
+      currency: a?.currency ?? o.currency ?? "INR",
+      days: daysInStatus(o, events, now.getTime()),
+    };
+  });
   const open = orders.filter(
     (o) => !["repaid", "cancelled"].includes(o.status),
   );
@@ -113,130 +136,13 @@ export default async function Dashboard({
           </section>
         ))}
       </div>
-      <nav className="tabs">
-        <Link className={view !== "cash" ? "current" : ""} href="/">
-          <Columns3 size={17} /> Applications board
-        </Link>
-        <Link className={view === "cash" ? "current" : ""} href="/?view=cash">
-          <CalendarRange size={17} /> 90-day cash view
-        </Link>
-      </nav>
-      {view === "cash" ? (
-        <section className="card stack">
-          <p className="eyebrow">TREASURY OUTLOOK</p>
-          <h2>Cash calendar</h2>
-          <p>
-            Draws are recorded events. Principal due dates use accepted quote
-            tenor. Expected buyer payments require a payment date; LC expiry is
-            not a payment promise.
-          </p>
-          {cashItems.length ? (
-            <>
-              <div className="cash-strip">
-                {Array.from({ length: 13 }, (_, i) => {
-                  const start = Date.parse(
-                      new Date().toISOString().slice(0, 10),
-                    ),
-                    week = cashItems.filter(
-                      (v) =>
-                        Math.floor(
-                          (Date.parse(v.date) - start) / (7 * 86400000),
-                        ) === i,
-                    );
-                  return (
-                    <div key={i}>
-                      <div
-                        style={{ height: Math.min(64, week.length * 10) + 2 }}
-                      />
-                      <small>W{i + 1}</small>
-                    </div>
-                  );
-                })}
-              </div>
-              {cashItems.map((c, i) => (
-                <Link
-                  key={i}
-                  className="list-row between"
-                  href={`/orders/${c.id}`}
-                >
-                  <span>
-                    {c.date} · {c.kind}
-                    {c.estimated ? " (est.)" : ""}
-                  </span>
-                  <strong className="mono">{cash(c.amount, c.currency)}</strong>
-                </Link>
-              ))}
-            </>
-          ) : (
-            <p className="pin">No dated cash movements in the next 90 days.</p>
-          )}
-        </section>
-      ) : (
-        <>
-          <form className="filter-bar">
-            <SlidersHorizontal size={16} />
-            <input
-              aria-label="Filter orders"
-              name="q"
-              defaultValue={q}
-              placeholder="Filter by buyer, order or LC…"
-            />
-            <button className="button secondary">Filter</button>
-          </form>
-          <div className="board">
-            {Object.entries(nextAction).map(([status, next]) => {
-              const group = filtered.filter((o) => o.status === status);
-              return (
-                <section className="lane" key={status}>
-                  <div className="between">
-                    <h3>
-                      <i className={`status-dot ${status}`} />
-                      {label(status)}
-                    </h3>
-                    <small>{group.length}</small>
-                  </div>
-                  {group.map((o) => {
-                    const a = apps.find((a) => a.order_id === o.id),
-                      bank = banks.find((b) => b.id === a?.bank_id),
-                      p =
-                        a?.product ??
-                        recs.find((r) => r.order_id === o.id)
-                          ?.recommended_product;
-                    return (
-                      <Link
-                        key={o.id}
-                        href={`/orders/${o.id}`}
-                        className="order-card"
-                      >
-                        <p className="eyebrow">
-                          {bank?.name ?? "NO BANK ASSIGNED"}
-                        </p>
-                        <h3 className="mono">{displayOrder(o)}</h3>
-                        <p>{o.buyer_name ?? "Buyer not extracted"}</p>
-                        <strong className="mono">
-                          {cash(
-                            a?.amount ?? o.amount,
-                            a?.currency ?? o.currency ?? "INR",
-                          )}
-                        </strong>
-                        <small>
-                          {p ? label(p) : "Product pending"} ·{" "}
-                          {daysInStatus(o, events)}d in status
-                        </small>
-                        <span>
-                          {next}
-                          <ArrowUpRight size={13} />
-                        </span>
-                      </Link>
-                    );
-                  })}
-                  {!group.length && <p className="empty-lane">No orders</p>}
-                </section>
-              );
-            })}
-          </div>
-        </>
-      )}
+      <DashboardBoard
+        cards={cards}
+        cashItems={cashItems}
+        initialView={view === "cash" ? "cash" : "board"}
+        initialQuery={q ?? ""}
+        todayStart={todayStart}
+      />
       <p className="footnote">
         Tradepassport tracks applications. Partner banks provide financing.
       </p>

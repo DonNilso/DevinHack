@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { demoAccount } from "../lib/demo-account";
+import { demoAccount, resetDemoAccountCache } from "../lib/demo-account";
 
 test("passwordless entry verifies the seed and uses the exporter session for workspace reads", async (t) => {
+  resetDemoAccountCache();
   process.env.NEXT_PUBLIC_SUPABASE_URL = "https://demo.invalid";
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "fixture-public";
   process.env.SUPABASE_SERVICE_ROLE_KEY = "fixture-server";
@@ -14,6 +15,7 @@ test("passwordless entry verifies the seed and uses the exporter session for wor
   let existingEmail = "other@example.invalid";
   let role = "exporter";
   let generated = 0;
+  let profileChecks = 0;
   t.mock.method(
     globalThis,
     "fetch",
@@ -55,7 +57,10 @@ test("passwordless entry verifies the seed and uses the exporter session for wor
         });
       }
       assert.equal(req.headers.get("authorization"), "Bearer fixture-session");
-      if (path === "/rest/v1/profiles") return Response.json({ role });
+      if (path === "/rest/v1/profiles") {
+        profileChecks++;
+        return Response.json({ role });
+      }
       assert.equal(path, "/rest/v1/orders");
       return Response.json([]);
     },
@@ -67,7 +72,14 @@ test("passwordless entry verifies the seed and uses the exporter session for wor
   const account = await demoAccount();
   assert.equal(account.user.id, user.id);
   assert.equal(generated, 1);
+  assert.equal(profileChecks, 1);
+  // Warm call reuses cached session without re-querying profiles.
+  const cachedAccount = await demoAccount();
+  assert.equal(cachedAccount.user.id, user.id);
+  assert.equal(profileChecks, 1);
   assert.deepEqual((await account.client.from("orders").select("id")).data, []);
+  // Non-exporter profile is rejected on fresh session establishment.
+  resetDemoAccountCache();
   role = "analyst";
   await assert.rejects(demoAccount(), /seeded exporter profile/);
 });

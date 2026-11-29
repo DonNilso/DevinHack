@@ -1,18 +1,15 @@
 import { Action } from "./action";
-import { checked, db, myExporter } from "@/lib/db";
 import { prepare, deliver } from "@/app/(workspace)/orders/[id]/pack";
-export async function Pack({ id }: { id: string }) {
-  const exp = await myExporter(),
-    client = await db(),
-    app = checked(
-      await client
-        .from("applications")
-        .select("*")
-        .eq("order_id", id)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-    );
+type Row = Record<string, any>;
+export function Pack({
+  id,
+  app,
+  exporter: exp,
+}: {
+  id: string;
+  app: Row | null;
+  exporter: Row | null;
+}) {
   return (
     <section className="card stack">
       <p className="eyebrow">BANK DISPATCH</p>

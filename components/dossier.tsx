@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Action } from "./action";
 import { Pack } from "./pack";
-import { checked, db, type Role } from "@/lib/db";
+import { type Role } from "@/lib/db";
 import { advanceTo } from "@/lib/tracker";
 import {
   advance,
@@ -9,28 +9,29 @@ import {
   bankQuote,
 } from "@/app/(workspace)/orders/[id]/lifecycle";
 import { label } from "@/lib/utils";
-export async function Dossier({
+type Row = Record<string, any>;
+export function Dossier({
   id,
   status,
   role,
+  docs,
+  events,
+  apps,
+  exporter,
 }: {
   id: string;
   status: string;
   role: Role;
+  docs: Row[];
+  events: Row[];
+  apps: Row[];
+  exporter: Row | null;
 }) {
-  const client = await db(),
-    [docs, events, apps] = await Promise.all(
-      ["documents", "order_events", "applications"].map((t) =>
-        client
-          .from(t)
-          .select("*")
-          .eq("order_id", id)
-          .order("created_at", { ascending: false }),
-      ),
-    ).then((r) => r.map((v) => checked(v) ?? []));
   return (
     <>
-      {role === "exporter" && status === "applied" && <Pack id={id} />}
+      {role === "exporter" && status === "applied" && (
+        <Pack id={id} app={apps[0] ?? null} exporter={exporter} />
+      )}
       <section className="card stack">
         <div className="between">
           <h2>Application timeline</h2>

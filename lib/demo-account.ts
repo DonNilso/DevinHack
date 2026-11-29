@@ -49,6 +49,13 @@ async function openAccount() {
     throw new Error(
       "The demo account is unavailable. Check its Supabase configuration.",
     );
+  const { data: profile, error: profileError } = await client
+    .from("profiles")
+    .select("role")
+    .eq("id", data.user.id)
+    .single();
+  if (profileError || profile?.role !== "exporter")
+    throw new Error("Demo access requires the seeded exporter profile.");
   return {
     client,
     user: data.user,
@@ -59,6 +66,10 @@ async function openAccount() {
 // Visitors share this exporter, not its Supabase access or refresh tokens.
 let cached: Awaited<ReturnType<typeof openAccount>> | undefined;
 let pending: ReturnType<typeof openAccount> | undefined;
+export function resetDemoAccountCache() {
+  cached = undefined;
+  pending = undefined;
+}
 export const demoAccount = cache(async () => {
   if (!cached || cached.expiresAt <= Date.now() + 60_000) {
     pending ??= openAccount()
@@ -69,12 +80,5 @@ export const demoAccount = cache(async () => {
     await pending;
   }
   const { client, user } = cached!;
-  const { data, error } = await client
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-  if (error || data?.role !== "exporter")
-    throw new Error("Demo access requires the seeded exporter profile.");
   return { client, user };
 });
