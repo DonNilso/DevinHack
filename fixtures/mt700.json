@@ -1,0 +1,64 @@
+{
+  "_note": "SPECIMEN. All parties fictional. Structured like a SWIFT MT700 export LC.",
+  "message_type": "MT700",
+  "27_sequence": "1/1",
+  "40A_form_of_credit": "IRREVOCABLE",
+  "20_documentary_credit_number": "HCB/ILC/26/004417",
+  "31C_date_of_issue": "2026-11-20",
+  "40E_applicable_rules": "UCP LATEST VERSION",
+  "31D_expiry": {
+    "date": "2027-03-15",
+    "place": "INDIA"
+  },
+  "51a_applicant_bank": "HANSEATIC COMMERCE BANK AG, HAMBURG (FICTIONAL)",
+  "50_applicant": {
+    "name": "NORDHAFEN APPAREL GMBH",
+    "address": "SPEERSORT 12, 20095 HAMBURG, GERMANY"
+  },
+  "59_beneficiary": {
+    "name": "SUNDARAM KNITWEAR EXPORTS PRIVATE LIMITED",
+    "address": "14/2 AVINASHI ROAD, TIRUPPUR 641603, TAMIL NADU, INDIA"
+  },
+  "32B_currency_amount": {
+    "currency": "USD",
+    "amount": 61200.0
+  },
+  "39A_tolerance_pct": "05/05",
+  "41a_available_with_by": "ANY BANK IN INDIA BY NEGOTIATION",
+  "42C_drafts_at": "SIGHT",
+  "42a_drawee": "HANSEATIC COMMERCE BANK AG, HAMBURG",
+  "43P_partial_shipments": "NOT ALLOWED",
+  "43T_transhipment": "ALLOWED",
+  "44E_port_of_loading": "CHENNAI SEAPORT, INDIA",
+  "44F_port_of_discharge": "HAMBURG, GERMANY",
+  "44C_latest_date_of_shipment": "2027-02-20",
+  "45A_goods": {
+    "description": "12,000 PCS 100 PCT ORGANIC COTTON KNITTED MEN'S CREW-NECK T-SHIRTS, 180 GSM, GOTS CERTIFIED, ASSORTED COLOURS AND SIZES",
+    "quantity": 12000,
+    "unit": "PCS",
+    "unit_price": 5.1,
+    "hs_code": "6109.10.00",
+    "incoterms": "CIF HAMBURG (INCOTERMS 2020)",
+    "proforma_invoice": {
+      "number": "SKE/PI/2026/118",
+      "date": "2026-11-02"
+    },
+    "origin": "INDIA"
+  },
+  "46A_documents_required": [
+    "SIGNED COMMERCIAL INVOICE IN 3 ORIGINALS",
+    "FULL SET CLEAN ON BOARD OCEAN BILLS OF LADING MADE OUT TO ORDER OF HANSEATIC COMMERCE BANK AG, MARKED FREIGHT PREPAID, NOTIFY APPLICANT",
+    "PACKING LIST IN 3 COPIES",
+    "CERTIFICATE OF ORIGIN ISSUED BY AN AUTHORISED BODY IN INDIA",
+    "INSURANCE POLICY OR CERTIFICATE FOR 110 PCT OF CIF VALUE COVERING INSTITUTE CARGO CLAUSES (A)",
+    "GOTS TRANSACTION CERTIFICATE"
+  ],
+  "47A_additional_conditions": [
+    "ALL DOCUMENTS MUST QUOTE THIS LC NUMBER",
+    "BENEFICIARY'S IEC AAKCS4821R TO APPEAR ON COMMERCIAL INVOICE"
+  ],
+  "71D_charges": "ALL CHARGES OUTSIDE GERMANY ARE FOR ACCOUNT OF BENEFICIARY",
+  "48_period_for_presentation_days": 21,
+  "49_confirmation": "WITHOUT",
+  "57a_advise_through": "COROMANDEL TRADE BANK LTD, CHENNAI (FICTIONAL)"
+}
