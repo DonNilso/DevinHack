@@ -50,7 +50,7 @@
   padding-bottom: 18px;
 }
 .lane {
-  flex: 0 0 260px;
+  flex: 1 0 260px;
   scroll-snap-align: start;
   background: var(--soft);
   border: 1px solid var(--line);
@@ -343,7 +343,6 @@ small,
   display: grid;
   grid-template-columns: minmax(0, 1.45fr) minmax(320px, 0.85fr);
   gap: 9%;
-  max-width: 1380px;
   width: 100%;
   margin: auto;
   padding: 7vh 0;
@@ -425,9 +424,7 @@ small,
   flex-direction: column;
   justify-content: center;
   gap: 32px;
-  max-width: 1200px;
   width: 100%;
-  margin: 0 auto;
   padding: 40px 0;
 }
 .control-intro {
@@ -488,7 +485,7 @@ small,
 .intake-wrap {
   display: grid;
   gap: 20px;
-  max-width: 820px;
+  width: 100%;
   margin-top: 24px;
 }
 .mode-switch {
@@ -810,8 +807,7 @@ details > form {
   color: var(--muted);
 }
 .content {
-  max-width: 1600px;
-  margin: 0 auto;
+  width: 100%;
   padding: 45px 4% 75px;
 }
 .card {
