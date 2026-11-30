@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import {
   Bot,
@@ -76,6 +77,7 @@ export function InboxView({
     selectedId ? { [selectedId]: true } : {},
   );
   const [draft, setDraft] = useState("");
+  const activeThreadRef = useRef<HTMLButtonElement>(null);
   const msgsRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const [state, action, pending] = useActionState<InboxSendState, FormData>(
@@ -135,15 +137,17 @@ export function InboxView({
         {threads.map((th) => {
           const last = th.messages[th.messages.length - 1];
           const isUnread = th.unread && !readIds[th.orderId];
+          const isActive = th.orderId === active.orderId;
           const chSummary = last?.channel ?? "Note";
           return (
             <button
               key={th.orderId}
               type="button"
               className="tp-thread"
-              aria-current={th.orderId === active.orderId ? "true" : undefined}
+              ref={isActive ? activeThreadRef : undefined}
+              aria-current={isActive ? "true" : undefined}
               onClick={() => {
-                if (th.orderId !== active.orderId) setDraft("");
+                if (!isActive) setDraft("");
                 setSelectedId(th.orderId);
                 setConversationOpen(true);
                 setReadIds((prev) => ({ ...prev, [th.orderId]: true }));
@@ -183,7 +187,10 @@ export function InboxView({
             type="button"
             className="tp-btn tp-inbox-back"
             aria-label="Back to inbox"
-            onClick={() => setConversationOpen(false)}
+            onClick={() => {
+              flushSync(() => setConversationOpen(false));
+              activeThreadRef.current?.focus();
+            }}
           >
             <ChevronLeft size={18} />
           </button>
