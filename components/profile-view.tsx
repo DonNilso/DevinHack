@@ -231,15 +231,15 @@ export function ProfileView({
     <div className="tp-body">
       <div className="tp-titlerow">
         <div>
-          <h1>Set up your profile</h1>
+          <h1>Company profile</h1>
           <p className="tp-lead">
-            We read your trade history once, so every application after this
-            fills itself in.
+            Your verified business identity, connected financial sources, and
+            Trade Passport limit.
           </p>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <Link className="tp-btn" href="/onboard?step=1">
-            Edit onboarding
+            Update onboarding
           </Link>
           {allConnected && (
             <Link className="tp-btn primary lg" href="/">
@@ -247,12 +247,6 @@ export function ProfileView({
             </Link>
           )}
         </div>
-      </div>
-
-      <div className="tp-steps">
-        <div className="done">Company verified</div>
-        <div className={allConnected ? "done" : "cur"}>Connect sources</div>
-        <div className={allConnected ? "done" : ""}>Credit limit</div>
       </div>
 
       <div className="tp-two">

@@ -64,7 +64,7 @@ export function Nav({
   onBack,
   next,
   hint,
-  finishLaterHref = "/profile",
+  finishLaterHref = "/",
 }: {
   onBack?: () => void;
   next: ReactNode;

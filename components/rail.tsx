@@ -41,10 +41,7 @@ export function Rail({
       name: "Profile",
       Icon: UserRound,
       badge: 0,
-      active:
-        path === "/profile" ||
-        path.startsWith("/profile/") ||
-        path === "/onboard",
+      active: path === "/profile" || path.startsWith("/profile/"),
     },
   ];
 
