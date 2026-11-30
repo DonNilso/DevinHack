@@ -5,7 +5,7 @@ import {
   type ApplyStepItem,
 } from "@/components/apply-view";
 import { getOrderDossierData } from "@/lib/cache";
-import { FX_USD_INR } from "@/lib/cash-model";
+import { applyPreviewTerms } from "@/lib/apply-preview";
 import { session } from "@/lib/db";
 
 function titleCase(s: string): string {
@@ -44,20 +44,8 @@ export default async function ApplyPage({
   const buyerName = titleCase(o.buyer_name ?? "Buyer");
   const ccy = o.currency ?? "USD";
   const lcAmount = Number(o.amount) || 0;
-  const opts = Array.isArray(rec?.options)
-    ? (rec.options as Array<Record<string, unknown>>)
-    : [];
-  const pcfc =
-    opts.find((x) => x.product === (rec?.recommended_product ?? "pcfc")) ??
-    opts[0];
-  const borrowAmt =
-    typeof pcfc?.amount_usd === "number"
-      ? Math.round(pcfc.amount_usd)
-      : Math.round(lcAmount * 0.75);
-  const rate = typeof pcfc?.rate_pct === "number" ? pcfc.rate_pct : 6.4;
-  const days = typeof pcfc?.days_to_funds === "number" ? pcfc.days_to_funds : 3;
-  const borrowInrLakh = ((borrowAmt * FX_USD_INR) / 1e5).toFixed(1);
-  const limitLakh = Math.round((Number(exp?.credit_limit) || 9000000) / 1e5);
+  const sentApp = apps.find((a) => a.status !== "draft");
+  const terms = applyPreviewTerms(o, exp, rec, sentApp);
 
   const partyNames = screenings
     .map((s) => titleCase(String(s.subject_name ?? "")))
@@ -86,11 +74,11 @@ export default async function ApplyPage({
     },
     {
       title: "Checked your limit",
-      detail: `${ccy} ${borrowAmt.toLocaleString("en-US")} ≈ ₹${borrowInrLakh}L of your ₹${limitLakh}L`,
+      detail: terms.limitDetail,
     },
     {
-      title: "Picked the cheapest option",
-      detail: `PCFC at ${rate}%, 2.5 points below rupee packing credit`,
+      title: "Picked the recommended option",
+      detail: terms.optionDetail,
     },
     {
       title: "Filled the Bandhan form",
@@ -141,7 +129,7 @@ export default async function ApplyPage({
       fields: [
         {
           label: "Currency and amount",
-          value: `${ccy} ${borrowAmt.toLocaleString("en-US")} (PCFC, 75% of ${ccy} ${lcAmount.toLocaleString("en-US")})`,
+          value: terms.amountField,
           source: "computed",
           mono: true,
         },
@@ -240,7 +228,6 @@ export default async function ApplyPage({
     },
   ];
 
-  const sentApp = apps.find((a) => a.status !== "draft");
   const formDoc =
     docs.find((d) => d.kind === "filled_form") ??
     (sentApp?.form_document_id ? { id: sentApp.form_document_id } : null);
@@ -258,8 +245,8 @@ export default async function ApplyPage({
       buyerName={buyerName}
       subtitle={`${goodsShort} · ${o.lc_number ? `LC ${o.lc_number}` : o.reference ?? "Export order"}`}
       lcAmountLabel={`${ccy} ${lcAmount.toLocaleString("en-US")}`}
-      borrowLabel={`${ccy} ${borrowAmt.toLocaleString("en-US")}`}
-      rateLine={`PCFC at ${rate}% from Bandhan · funds in about ${days} days`}
+      borrowLabel={terms.borrowLabel}
+      rateLine={terms.rateLine}
       steps={steps}
       sections={sections}
       alreadySent={Boolean(sentApp)}

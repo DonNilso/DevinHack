@@ -1,36 +1,15 @@
-type Row = Record<string, any>;
+import { BANDHAN_PRODUCTS, orderFinancingTerms } from "./orders-home-financing";
 
-export const BANDHAN_PRODUCTS = ["packing_credit_inr", "pcfc"];
+type Row = Record<string, any>;
 
 /** Values for the Bandhan packing-credit form, or null when the product is not eligible. */
 export function bandhanDraft(o: Row, exp: Row, rec: Row | null | undefined) {
   const product = rec?.recommended_product;
   if (!rec || !BANDHAN_PRODUCTS.includes(product)) return null;
 
-  const opts = Array.isArray(rec.options)
-    ? (rec.options as Array<Record<string, unknown>>)
-    : [];
-  const opt = opts.find((x) => x.product === product) ?? opts[0];
-  const ccy: string =
-    product === "packing_credit_inr" ? "INR" : (o.currency ?? "USD");
-  const fx =
-    ccy === (o.currency ?? "USD")
-      ? 1
-      : typeof opt?.fx_inr === "number" && opt.fx_inr > 0
-        ? opt.fx_inr
-        : 83.4;
-  const amount =
-    ccy === "INR"
-      ? typeof opt?.amount_inr === "number"
-        ? Math.round(opt.amount_inr)
-        : typeof opt?.max_amount === "number" && opt.currency === "INR"
-          ? Math.round(opt.max_amount)
-          : Math.round((Number(o.amount) || 0) * 0.75 * fx)
-      : typeof opt?.amount_usd === "number"
-        ? Math.round(opt.amount_usd)
-        : typeof opt?.max_amount === "number"
-          ? Math.round(opt.max_amount)
-          : Math.round((Number(o.amount) || 0) * 0.75);
+  const terms = orderFinancingTerms(o, rec);
+  const ccy = terms.currency;
+  const amount = Math.round(terms.amount);
 
   const lcFields = (o.extracted_fields ?? {}) as Record<string, unknown>;
   const values: Record<string, string> = {

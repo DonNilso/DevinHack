@@ -1,5 +1,7 @@
-import { BANDHAN_PRODUCTS } from "./application-form";
+import { FX_USD_INR } from "./cash-model";
 import { label } from "./utils";
+
+export const BANDHAN_PRODUCTS = ["packing_credit_inr", "pcfc"];
 
 const productLabels = new Map([
   ["packing_credit_inr", "INR packing credit"],
@@ -9,7 +11,7 @@ const productLabels = new Map([
 ]);
 
 export function orderFinancingTerms(
-  order: { amount: number | null; currency: string | null },
+  order: { amount?: number | null; currency?: string | null },
   rec: { recommended_product?: string | null; options?: unknown } | undefined,
 ) {
   const product = rec?.recommended_product ?? "pcfc";
@@ -23,16 +25,24 @@ export function orderFinancingTerms(
       : product === "packing_credit_inr"
         ? "INR"
         : (order.currency ?? "USD");
+  const fxInr =
+    typeof option?.fx_inr === "number" && option.fx_inr > 0
+      ? option.fx_inr
+      : FX_USD_INR;
+  const legacyAmount =
+    currency === "INR" ? option?.amount_inr : option?.amount_usd;
   const amount =
     typeof option?.amount === "number"
       ? option.amount
-      : typeof option?.amount_usd === "number"
-        ? option.amount_usd
+      : typeof legacyAmount === "number"
+        ? legacyAmount
         : typeof option?.max_amount === "number"
           ? option.max_amount
-          : typeof option?.amount_inr === "number"
-            ? option.amount_inr
-            : Math.round((Number(order.amount) || 0) * 0.75);
+          : Math.round(
+              (Number(order.amount) || 0) *
+                0.75 *
+                (currency === (order.currency ?? "USD") ? 1 : fxInr),
+            );
   const rateLabel =
     typeof option?.estimated_rate_pct === "number"
       ? `${option.estimated_rate_pct}%`
@@ -52,6 +62,7 @@ export function orderFinancingTerms(
     productLabel: productLabels.get(product) ?? label(product),
     currency,
     amount,
+    fxInr,
     rateLabel,
     timingLabel: speed || `funds in ${days} days`,
     canApply: BANDHAN_PRODUCTS.includes(product),
