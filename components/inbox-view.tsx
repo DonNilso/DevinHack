@@ -1,7 +1,14 @@
 "use client";
 import { useActionState, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Bot, FileText, Mail, MessageCircle, Send } from "lucide-react";
+import {
+  Bot,
+  ChevronLeft,
+  FileText,
+  Mail,
+  MessageCircle,
+  Send,
+} from "lucide-react";
 import { useDemoReadOnly } from "@/components/action";
 import {
   sendInboxNote,
@@ -62,6 +69,9 @@ export function InboxView({
       ? initialOrderId
       : (threads[0]?.orderId ?? ""),
   );
+  const [conversationOpen, setConversationOpen] = useState(
+    Boolean(initialOrderId && selectedId === initialOrderId),
+  );
   const [readIds, setReadIds] = useState<Record<string, boolean>>(() =>
     selectedId ? { [selectedId]: true } : {},
   );
@@ -83,6 +93,7 @@ export function InboxView({
     prevInitialOrderIdRef.current = initialOrderId;
     if (initialOrderId && threads.some((t) => t.orderId === initialOrderId)) {
       setSelectedId(initialOrderId);
+      setConversationOpen(true);
       setReadIds((prev) => ({ ...prev, [initialOrderId]: true }));
     }
   }, [initialOrderId, threads]);
@@ -93,7 +104,7 @@ export function InboxView({
   useEffect(() => {
     const el = msgsRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [active?.orderId, active?.messages.length]);
+  }, [active?.orderId, active?.messages.length, conversationOpen]);
 
   if (!active) {
     return (
@@ -107,7 +118,7 @@ export function InboxView({
   let lastDay = "";
 
   return (
-    <div className="tp-inbox">
+    <div className="tp-inbox" data-conversation-open={conversationOpen}>
       <div className="tp-inbox-l">
         <div
           style={{
@@ -134,6 +145,7 @@ export function InboxView({
               onClick={() => {
                 if (th.orderId !== active.orderId) setDraft("");
                 setSelectedId(th.orderId);
+                setConversationOpen(true);
                 setReadIds((prev) => ({ ...prev, [th.orderId]: true }));
               }}
             >
@@ -166,7 +178,15 @@ export function InboxView({
       </div>
 
       <div className="tp-conv">
-        <div className="tp-prow" style={{ padding: "14px 28px" }}>
+        <div className="tp-prow tp-inbox-header">
+          <button
+            type="button"
+            className="tp-btn tp-inbox-back"
+            aria-label="Back to inbox"
+            onClick={() => setConversationOpen(false)}
+          >
+            <ChevronLeft size={18} />
+          </button>
           <span className="tp-grow">
             <span
               style={{ display: "block", fontSize: 15, fontWeight: 600 }}
