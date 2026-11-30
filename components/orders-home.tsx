@@ -424,7 +424,7 @@ export function OrdersHome({
             className="tp-btn"
             style={{ alignSelf: "flex-start" }}
           >
-            Apply for PCFC
+            {primaryApplyOrderId ? "Apply for PCFC" : "Start a new order"}
           </Link>
         </div>
       </div>

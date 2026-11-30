@@ -174,7 +174,7 @@ export default async function Home() {
     readyOrders.find(
       (r) =>
         !r.isRisky &&
-        (recByOrder.get(r.id)?.recommended_product ?? "pcfc") === "pcfc",
+        recByOrder.get(r.id)?.recommended_product === "pcfc",
     )?.id ?? null;
   const riskyOrderId = readyOrders.find((r) => r.isRisky)?.id ?? null;
 
