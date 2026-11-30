@@ -5,7 +5,8 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "test": "tsx --conditions=react-server --test tests/*.test.ts",
+    "test": "tsx --conditions=react-server --test tests/*.test.ts && npm run test:widget",
+    "test:widget": "tsx --experimental-test-module-mocks --test tests/assistant-widget.test.tsx",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
@@ -40,9 +41,11 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/jsdom": "27.0.0",
     "@types/node": "^22.20.7",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "jsdom": "27.2.0",
     "prettier": "^3.10.1",
     "supabase": "^3.4.0",
     "tsx": "^4.23.15",
