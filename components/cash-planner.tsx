@@ -1,6 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertTriangle } from "lucide-react";
+import { cashChartLayout } from "@/lib/cash-chart";
 import {
   FORECAST_DAYS,
   FX_USD_INR,
@@ -19,6 +20,28 @@ export function CashPlanner({ nordApplied }: { nordApplied: boolean }) {
     elb: false,
     disc: false,
   });
+  const chartRef = useRef<HTMLDivElement>(null);
+  const [mobileWidth, setMobileWidth] = useState<number>();
+
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+
+    const mobile = window.matchMedia("(max-width: 720px)");
+    let width = 0;
+    const updateLayout = () =>
+      setMobileWidth(mobile.matches && width > 0 ? width : undefined);
+    const observer = new ResizeObserver(([entry]) => {
+      width = entry.contentRect.width;
+      updateLayout();
+    });
+    observer.observe(chart);
+    mobile.addEventListener("change", updateLayout);
+    return () => {
+      observer.disconnect();
+      mobile.removeEventListener("change", updateLayout);
+    };
+  }, []);
 
   const opts = financingOptions(nordApplied);
   const base = simulateCash({}, nordApplied);
@@ -30,8 +53,9 @@ export function CashPlanner({ nordApplied }: { nordApplied: boolean }) {
   const allVals = [...base.balances, ...current.balances, 0];
   const hi = Math.ceil(Math.max(...allVals) / 10) * 10;
   const lo = Math.floor(Math.min(...allVals) / 10) * 10;
-  const W = 640;
-  const H = 220;
+  const { width: W, height: H, labelSize, dateY, dateDays, gridValues } =
+    cashChartLayout(lo, hi, mobileWidth);
+  const labelFill = mobileWidth ? "var(--muted)" : "var(--faint)";
   const px = 40;
   const py = 10;
   const x = (d: number) => px + (d / FORECAST_DAYS) * (W - px - 8);
@@ -40,9 +64,6 @@ export function CashPlanner({ nordApplied }: { nordApplied: boolean }) {
     arr
       .map((v, i) => `${i === 0 ? "M" : "L"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`)
       .join("");
-
-  const gridValues: number[] = [];
-  for (let v = lo; v <= hi; v += 10) gridValues.push(v);
 
   return (
     <div className="tp-body">
@@ -120,7 +141,7 @@ export function CashPlanner({ nordApplied }: { nordApplied: boolean }) {
 
       <div className="tp-cashgrid">
         <div className="tp-panel">
-          <div className="tp-chart">
+          <div className="tp-chart" ref={chartRef}>
             <svg
               viewBox={`0 0 ${W} ${H}`}
               role="img"
@@ -141,8 +162,8 @@ export function CashPlanner({ nordApplied }: { nordApplied: boolean }) {
                     x={px - 6}
                     y={y(v) + 3}
                     textAnchor="end"
-                    fontSize={10}
-                    fill="var(--faint)"
+                    fontSize={labelSize}
+                    fill={labelFill}
                     fontFamily="var(--mono)"
                   >
                     {v}
@@ -168,14 +189,16 @@ export function CashPlanner({ nordApplied }: { nordApplied: boolean }) {
                 r={4}
                 fill={current.min < 0 ? "var(--red)" : "var(--fg)"}
               />
-              {[0, 30, 60, 90].map((d) => (
+              {dateDays.map((d) => (
                 <text
                   key={d}
                   x={x(d)}
-                  y={H - 2}
-                  textAnchor={d === 90 ? "end" : d === 0 ? "start" : "middle"}
-                  fontSize={10}
-                  fill="var(--faint)"
+                  y={dateY}
+                  textAnchor={
+                    d === FORECAST_DAYS ? "end" : d === 0 ? "start" : "middle"
+                  }
+                  fontSize={labelSize}
+                  fill={labelFill}
                 >
                   {fmtForecastDate(d)}
                 </text>
