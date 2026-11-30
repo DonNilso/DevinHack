@@ -517,6 +517,24 @@ small,
   color: var(--text);
   border: 1px solid var(--line);
 }
+.intake-note {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--amber) 30%, transparent);
+  border-radius: 10px;
+  background: var(--amber-bg);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.intake-note svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--amber);
+}
 .intake-card {
   display: grid;
   gap: 24px;

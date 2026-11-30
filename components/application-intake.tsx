@@ -6,11 +6,12 @@ import {
   FileCheck2,
   FileSignature,
   FileText,
+  Info,
   PenLine,
   UploadCloud,
   X,
 } from "lucide-react";
-import { Action } from "@/components/action";
+import { Action, useDemoReadOnly } from "@/components/action";
 import { createManual, upload } from "@/app/(workspace)/orders/new/actions";
 
 type Kind = "lc" | "contract";
@@ -38,6 +39,7 @@ export function ApplicationIntake({
   } | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const readOnly = useDemoReadOnly();
 
   function assignFile(file: File | null) {
     setFileError(null);
@@ -94,6 +96,17 @@ export function ApplicationIntake({
           Fill form manually
         </button>
       </div>
+
+      {readOnly && (
+        <p className="intake-note" role="note">
+          <Info size={16} aria-hidden />
+          <span>
+            <strong>This shared demo is read-only.</strong> You can try both
+            entry modes, but submitting is turned off, so no application is
+            created.
+          </span>
+        </p>
+      )}
 
       <section className="card intake-card">
         {mode === "upload" ? (
