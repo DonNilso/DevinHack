@@ -33,6 +33,7 @@ test("Orders home uses the saved terms for the recommended product, not the firs
     amount: 2850000,
     rateLabel: "8.25%",
     timingLabel: "5–7 business days after approval",
+    canApply: true,
   });
 });
 
@@ -56,6 +57,7 @@ test("Orders home still reads legacy recommendation terms", () => {
     amount: 45900,
     rateLabel: "6.1–6.8%",
     timingLabel: "funds in 4 days",
+    canApply: true,
   });
 });
 
@@ -66,5 +68,16 @@ test("Orders home retains the existing estimates before a recommendation is save
     amount: 48000,
     rateLabel: "6.4%",
     timingLabel: "funds in 3 days",
+    canApply: true,
   });
+});
+
+test("Orders home does not offer a Bandhan application for other saved products", () => {
+  for (const product of ["treds", "ecgc_backed_advance"]) {
+    const terms = orderFinancingTerms(order, {
+      recommended_product: product,
+      options: [{ product, amount: 44000, currency: "USD" }],
+    });
+    assert.equal(terms.canApply, false, product);
+  }
 });

@@ -156,9 +156,12 @@ export default async function Home() {
           : `${terms.productLabel} · ${terms.rateLabel} · ${terms.timingLabel}`,
         problems,
         isRisky,
+        canApply: terms.canApply,
         nextStep: isRisky
           ? `Next: ask ${buyerName.split(" ")[0]} to amend`
-          : "Next: send the Bandhan application",
+          : terms.canApply
+            ? "Next: send the Bandhan application"
+            : "Next: review the recommendation",
       });
     }
   }
@@ -168,7 +171,11 @@ export default async function Home() {
   // Include sample Maison Ferrand USD 39,000 (~₹32.5L) when live limit_used is 0
   const usedLakh = usedFromDb > 0 ? usedFromDb : 32.5;
   const primaryApplyOrderId =
-    readyOrders.find((r) => !r.isRisky)?.id ?? orders[0]?.id ?? null;
+    readyOrders.find(
+      (r) =>
+        !r.isRisky &&
+        (recByOrder.get(r.id)?.recommended_product ?? "pcfc") === "pcfc",
+    )?.id ?? null;
   const riskyOrderId = readyOrders.find((r) => r.isRisky)?.id ?? null;
 
   return (

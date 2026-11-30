@@ -1,3 +1,4 @@
+import { BANDHAN_PRODUCTS } from "./application-form";
 import { label } from "./utils";
 
 const productLabels = new Map([
@@ -53,5 +54,6 @@ export function orderFinancingTerms(
     amount,
     rateLabel,
     timingLabel: speed || `funds in ${days} days`,
+    canApply: BANDHAN_PRODUCTS.includes(product),
   };
 }

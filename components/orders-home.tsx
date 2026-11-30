@@ -20,6 +20,7 @@ export interface ReadyOrderRow {
   rateSub: string;
   problems: Array<{ title: string; detail: string }>;
   isRisky: boolean;
+  canApply: boolean;
   nextStep: string;
 }
 
@@ -197,7 +198,7 @@ export function OrdersHome({
                     ) : (
                       <span className="tp-ok">
                         <Check size={13} />
-                        Ready to finance
+                        {o.canApply ? "Ready to finance" : "Recommendation ready"}
                       </span>
                     )}
                     <div
@@ -215,12 +216,16 @@ export function OrdersHome({
                     >
                       {isOpen ? "Hide" : "See problems"}
                     </button>
-                  ) : (
+                  ) : o.canApply ? (
                     <Link
                       className="tp-btn primary"
                       href={`/orders/${o.id}/apply`}
                     >
                       Finance this <ArrowRight size={15} />
+                    </Link>
+                  ) : (
+                    <Link className="tp-btn" href={`/orders/${o.id}`}>
+                      View options <ArrowRight size={15} />
                     </Link>
                   )}
 
