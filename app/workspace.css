@@ -1155,6 +1155,17 @@ body {
   }
 }
 
+@media (max-width: 720px) {
+  .tp-legend {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .tp-legend > span {
+    white-space: nowrap;
+  }
+}
+
 /* Inbox */
 .tp-inbox {
   display: grid;
