@@ -156,7 +156,7 @@ export function OrdersHome({
                   <div className="tp-doc">
                     <span>{o.docBadge}</span>
                   </div>
-                  <div>
+                  <div className="tp-order-buyer">
                     <div style={{ fontWeight: 600, fontSize: 15 }}>
                       {o.buyerName}
                     </div>
@@ -164,13 +164,10 @@ export function OrdersHome({
                       {o.subtitle}
                     </div>
                   </div>
-                  <div className="hide-md">
+                  <div className="tp-order-terms">
                     <div
                       className={`mono${o.isRisky ? " faint" : ""}`}
-                      style={{
-                        fontSize: 15,
-                        fontWeight: o.isRisky ? 400 : 500,
-                      }}
+                      style={{ fontWeight: o.isRisky ? 400 : 500 }}
                     >
                       {o.borrowLabel}
                     </div>
@@ -178,7 +175,7 @@ export function OrdersHome({
                       {o.rateSub}
                     </div>
                   </div>
-                  <div className="hide-md">
+                  <div className="tp-order-risk">
                     {o.isRisky ? (
                       <span
                         style={{
