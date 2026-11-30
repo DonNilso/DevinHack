@@ -513,7 +513,7 @@ small,
   cursor: pointer;
 }
 .mode-tab.active {
-  background: white;
+  background: var(--bg);
   color: var(--text);
   border: 1px solid var(--line);
 }
@@ -538,7 +538,7 @@ small,
   padding: 16px;
   border-radius: 10px;
   border: 1px solid var(--line);
-  background: white;
+  background: var(--bg);
   cursor: pointer;
   transition:
     border-color 120ms ease,
@@ -568,12 +568,12 @@ small,
   border: 1px solid var(--line);
   display: grid;
   place-items: center;
-  background: white;
+  background: var(--bg);
 }
 .kind-check.on {
   background: var(--text);
   border-color: var(--text);
-  color: white;
+  color: var(--bg);
 }
 .dropzone {
   border: 1.5px dashed #cbd5e1;
@@ -588,12 +588,12 @@ small,
 .dropzone:hover,
 .dropzone.dragging {
   border-color: var(--text);
-  background: #f3f4f6;
+  background: color-mix(in srgb, var(--text) 3%, var(--soft));
 }
 .dropzone.has-file {
   border-style: solid;
   padding: 18px 20px;
-  background: white;
+  background: var(--bg);
 }
 .dropzone-empty {
   display: grid;
@@ -606,7 +606,7 @@ small,
   height: 44px;
   border-radius: 10px;
   border: 1px solid var(--line);
-  background: white;
+  background: var(--bg);
   display: grid;
   place-items: center;
   margin-bottom: 4px;
@@ -692,7 +692,7 @@ small,
   padding: 6px 12px;
   border-radius: 8px;
   border: 1px solid var(--line);
-  background: white;
+  background: var(--bg);
   font-size: 12px;
   font-weight: 500;
 }
