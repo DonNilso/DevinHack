@@ -60,3 +60,10 @@ test("Apply preview and the Bandhan draft request the saved PCFC amount shown on
     amountField: "USD 41,000 (PCFC against USD 64,000)",
   });
 });
+
+test("Apply shows the amount Bandhan received once the application is sent", () => {
+  const sent = { status: "sent", currency: "INR", amount: 4089600 };
+  const terms = applyPreviewTerms(order, exp, rec, sent);
+  assert.equal(terms.borrowLabel, "INR 4,089,600");
+  assert.equal(terms.limitDetail, "INR 4,089,600 ≈ ₹40.9L of your ₹90L");
+});

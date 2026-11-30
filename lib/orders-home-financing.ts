@@ -62,7 +62,7 @@ export function orderFinancingTerms(
     productLabel: productLabels.get(product) ?? label(product),
     currency,
     amount,
-    inrAmount: currency === "INR" ? amount : amount * fxInr,
+    fxInr,
     rateLabel,
     timingLabel: speed || `funds in ${days} days`,
     canApply: BANDHAN_PRODUCTS.includes(product),

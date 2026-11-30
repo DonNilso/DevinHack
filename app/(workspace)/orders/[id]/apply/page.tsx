@@ -44,7 +44,8 @@ export default async function ApplyPage({
   const buyerName = titleCase(o.buyer_name ?? "Buyer");
   const ccy = o.currency ?? "USD";
   const lcAmount = Number(o.amount) || 0;
-  const terms = applyPreviewTerms(o, exp, rec);
+  const sentApp = apps.find((a) => a.status !== "draft");
+  const terms = applyPreviewTerms(o, exp, rec, sentApp);
 
   const partyNames = screenings
     .map((s) => titleCase(String(s.subject_name ?? "")))
@@ -227,7 +228,6 @@ export default async function ApplyPage({
     },
   ];
 
-  const sentApp = apps.find((a) => a.status !== "draft");
   const formDoc =
     docs.find((d) => d.kind === "filled_form") ??
     (sentApp?.form_document_id ? { id: sentApp.form_document_id } : null);
