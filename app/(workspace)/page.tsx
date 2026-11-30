@@ -1,6 +1,7 @@
 import { OrdersHome, type ProgressOrderRow, type ReadyOrderRow } from "@/components/orders-home";
 import { getDashboardData } from "@/lib/cache";
 import { session } from "@/lib/db";
+import { orderFinancingTerms } from "@/lib/orders-home-financing";
 
 function titleCaseBuyer(name: string): string {
   if (!name) return "Unknown buyer";
@@ -113,38 +114,7 @@ export default async function Home() {
     const buyerName = titleCaseBuyer(o.buyer_name ?? "Buyer");
     const rec = recByOrder.get(o.id);
     const app = appByOrder.get(o.id);
-    const opts = Array.isArray(rec?.options)
-      ? (rec.options as Array<Record<string, unknown>>)
-      : [];
-    const pcfc =
-      opts.find((x) => x.product === (rec?.recommended_product ?? "pcfc")) ??
-      opts[0];
-    const optCurrency =
-      typeof pcfc?.currency === "string"
-        ? pcfc.currency
-        : rec?.recommended_product === "packing_credit_inr"
-          ? "INR"
-          : (o.currency ?? "USD");
-    const borrowAmt =
-      typeof pcfc?.amount_usd === "number"
-        ? pcfc.amount_usd
-        : typeof pcfc?.max_amount === "number"
-          ? pcfc.max_amount
-          : typeof pcfc?.amount_inr === "number"
-            ? pcfc.amount_inr
-            : Math.round((Number(o.amount) || 0) * 0.75);
-    const rateLabel =
-      typeof pcfc?.rate_pct === "number"
-        ? `${pcfc.rate_pct}%`
-        : typeof pcfc?.rate_range_pct === "string"
-          ? `${pcfc.rate_range_pct}%`
-          : "6.4%";
-    const days =
-      typeof pcfc?.days_to_funds === "number"
-        ? pcfc.days_to_funds
-        : typeof pcfc?.time_to_funds_days === "number"
-          ? pcfc.time_to_funds_days
-          : 3;
+    const terms = orderFinancingTerms(o, rec);
 
     const goodsShort = (o.goods_description ?? "")
       .split(",")[0]
@@ -160,7 +130,7 @@ export default async function Home() {
         id: o.id,
         buyerName,
         subtitle: `${goodsShort || "Export order"} · ${(app?.product ?? rec?.recommended_product ?? "pcfc").toUpperCase()} from Bandhan`,
-        amountLabel: fmtMoney(app?.currency ?? optCurrency, app?.amount ?? borrowAmt),
+        amountLabel: fmtMoney(app?.currency ?? terms.currency, app?.amount ?? terms.amount),
         stepIndex: index,
         expect,
       });
@@ -179,16 +149,19 @@ export default async function Home() {
         docBadge: o.doc_type === "contract" ? "SC" : "LC",
         subtitle: `${goodsShort || "Export order"} · ${o.doc_type === "contract" ? "Contract" : "LC"} ${fmtMoney(o.currency, o.amount)}${isRisky ? " · new buyer" : shipBit}`,
         borrowLabel: isRisky
-          ? `${fmtMoney(optCurrency, borrowAmt)} once fixed`
-          : `up to ${fmtMoney(optCurrency, borrowAmt)}`,
+          ? `${fmtMoney(terms.currency, terms.amount)} once fixed`
+          : `up to ${fmtMoney(terms.currency, terms.amount)}`,
         rateSub: isRisky
-          ? `PCFC · ${rateLabel}`
-          : `PCFC · ${rateLabel} · funds in ${days} days`,
+          ? `${terms.productLabel} · ${terms.rateLabel}`
+          : `${terms.productLabel} · ${terms.rateLabel} · ${terms.timingLabel}`,
         problems,
         isRisky,
+        canApply: terms.canApply,
         nextStep: isRisky
           ? `Next: ask ${buyerName.split(" ")[0]} to amend`
-          : "Next: send the Bandhan application",
+          : terms.canApply
+            ? "Next: send the Bandhan application"
+            : "Next: review the recommendation",
       });
     }
   }
@@ -198,7 +171,11 @@ export default async function Home() {
   // Include sample Maison Ferrand USD 39,000 (~₹32.5L) when live limit_used is 0
   const usedLakh = usedFromDb > 0 ? usedFromDb : 32.5;
   const primaryApplyOrderId =
-    readyOrders.find((r) => !r.isRisky)?.id ?? orders[0]?.id ?? null;
+    readyOrders.find(
+      (r) =>
+        !r.isRisky &&
+        recByOrder.get(r.id)?.recommended_product === "pcfc",
+    )?.id ?? null;
   const riskyOrderId = readyOrders.find((r) => r.isRisky)?.id ?? null;
 
   return (
