@@ -118,6 +118,7 @@ export function ApplicationIntake({
                 type="file"
                 name="file"
                 accept="application/pdf"
+                aria-label="Upload PDF"
                 required
                 className="sr-only"
                 onChange={(e) => assignFile(e.target.files?.[0] ?? null)}
