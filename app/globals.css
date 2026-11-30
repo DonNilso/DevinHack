@@ -206,7 +206,7 @@ a {
 a {
   color: inherit;
 }
-input,
+input:where(:not(.sr-only)),
 select,
 textarea {
   font: inherit;
@@ -576,6 +576,7 @@ small,
   color: var(--bg);
 }
 .dropzone {
+  position: relative;
   border: 1.5px dashed #cbd5e1;
   border-radius: 12px;
   padding: 36px 24px;
@@ -589,6 +590,10 @@ small,
 .dropzone.dragging {
   border-color: var(--text);
   background: color-mix(in srgb, var(--text) 3%, var(--soft));
+}
+.dropzone:has(> input:focus-visible) {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
 }
 .dropzone.has-file {
   border-style: solid;
