@@ -1357,6 +1357,9 @@ body {
   .tp-app {
     flex-direction: column-reverse;
   }
+  .tp-main {
+    min-height: 0;
+  }
   .tp-rail {
     width: 100%;
     flex-direction: row;
