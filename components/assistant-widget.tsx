@@ -32,6 +32,7 @@ export function AssistantWidget() {
   const [pending, startTransition] = useTransition();
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const launcherRef = useRef<HTMLButtonElement>(null);
 
   // Restore this tab's conversation, and only save after it has loaded so
   // the empty initial state never overwrites it.
@@ -53,6 +54,11 @@ export function AssistantWidget() {
   useEffect(() => {
     if (open) inputRef.current?.focus();
   }, [open]);
+
+  function close() {
+    launcherRef.current?.focus();
+    setOpen(false);
+  }
 
   function send() {
     const message = draft.trim();
@@ -86,7 +92,7 @@ export function AssistantWidget() {
     <div
       className={`tp-assist${path.startsWith("/inbox") ? " tp-assist-raised" : ""}`}
       onKeyDown={(e) => {
-        if (e.key === "Escape") setOpen(false);
+        if (open && e.key === "Escape") close();
       }}
     >
       {open && (
@@ -107,7 +113,7 @@ export function AssistantWidget() {
               type="button"
               className="tp-assist-close"
               aria-label="Close chat"
-              onClick={() => setOpen(false)}
+              onClick={close}
             >
               <X size={16} strokeWidth={1.75} />
             </button>
@@ -163,11 +169,12 @@ export function AssistantWidget() {
         </section>
       )}
       <button
+        ref={launcherRef}
         type="button"
         className="tp-assist-launch"
         aria-label={open ? "Close chat" : "Chat with the assistant"}
         aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
+        onClick={open ? close : () => setOpen(true)}
       >
         {open ? (
           <X size={20} strokeWidth={1.75} />
