@@ -228,9 +228,10 @@ export default async function ApplyPage({
     },
   ];
 
-  const formDoc =
-    docs.find((d) => d.kind === "filled_form") ??
-    (sentApp?.form_document_id ? { id: sentApp.form_document_id } : null);
+  const formDocId =
+    docs.find((d) => d.kind === "filled_form")?.id ??
+    apps.find((a) => a.form_document_id)?.form_document_id ??
+    null;
   const sentDateLabel = (
     sentApp?.sent_at ? new Date(sentApp.sent_at) : today
   ).toLocaleDateString("en-GB", {
@@ -251,7 +252,7 @@ export default async function ApplyPage({
       sections={sections}
       alreadySent={Boolean(sentApp)}
       sentDateLabel={sentDateLabel}
-      initialFormDocId={formDoc?.id ?? null}
+      initialFormDocId={formDocId}
     />
   );
 }
