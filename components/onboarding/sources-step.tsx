@@ -349,7 +349,7 @@ export function SourcesStep({
 
       <Nav
         onBack={() => go(1)}
-        finishLaterHref={preview ? null : "/profile"}
+        finishLaterHref={preview ? null : "/"}
         hint={
           !requiredConsent
             ? "Tick the required consent boxes, then connect each source."

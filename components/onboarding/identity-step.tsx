@@ -315,7 +315,7 @@ export function IdentityStep({
       )}
       <Nav
         onBack={() => go(0)}
-        finishLaterHref={preview ? null : "/profile"}
+        finishLaterHref={preview ? null : "/"}
         hint={blocked}
         next={
           <Next type="submit" disabled={!!blocked} pending={pending}>

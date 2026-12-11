@@ -1,27 +1,48 @@
-/* Same centered page column as .tp-body in workspace.css. */
+.ob-shell {
+  min-height: 100vh;
+  background: #fafafa;
+  --bg: #ffffff;
+  --text: #0a0a0a;
+  --ink: #0a0a0a;
+  --fg: #0a0a0a;
+  --on-ink: #ffffff;
+  --muted: #595e5a;
+  --soft: #f5f5f5;
+  --line: #e5e5e5;
+  --line2: #d4d4d4;
+  --mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--text);
+}
 .ob {
   width: 100%;
-  max-width: calc(var(--tp-page-width, 1200px) + 64px);
+  max-width: 820px;
   margin: 0 auto;
-  padding: 28px 32px 48px;
-}
-@media (max-width: 720px) {
-  .ob {
-    padding: 20px 16px 32px;
-  }
+  --bg: #ffffff;
+  --text: #0a0a0a;
+  --ink: #0a0a0a;
+  --fg: #0a0a0a;
+  --on-ink: #ffffff;
+  --muted: #595e5a;
+  --soft: #f5f5f5;
+  --line: #e5e5e5;
+  --line2: #d4d4d4;
+  --mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--text);
 }
 .ob h1 {
-  font-size: clamp(30px, 3vw, 40px);
-  letter-spacing: -0.045em;
-  line-height: 1.08;
+  font-size: clamp(28px, 3vw, 36px);
+  letter-spacing: -0.035em;
+  line-height: 1.15;
   margin: 0 0 12px;
 }
 .ob h2 {
-  font-size: 19px;
-  letter-spacing: -0.03em;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 .ob h3 {
-  font-size: 15px;
+  font-size: 15.5px;
+  font-weight: 600;
   letter-spacing: -0.01em;
 }
 .ob-sr {
@@ -81,17 +102,47 @@
   color: inherit;
 }
 
-/* Preview shell and banner */
+/* Standalone onboarding shell and banner */
 .ob-shell > header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 72px;
-  padding: 0 clamp(18px, 4vw, 56px);
+  gap: 16px;
+  height: 68px;
+  padding: 0 clamp(20px, 4vw, 56px);
+  background: var(--bg);
   border-bottom: 1px solid var(--line);
 }
+.ob-shell-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+}
+.ob-brand-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  color: inherit;
+}
+.ob-exit-link {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--muted);
+  text-decoration: none;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+.ob-exit-link:hover {
+  color: var(--ink);
+  border-color: var(--line2);
+}
 .ob-shell > main {
-  padding: 36px clamp(18px, 4vw, 56px) 96px;
+  padding: 40px clamp(20px, 4vw, 56px) 96px;
 }
 .ob-banner,
 .ob-demo,
@@ -199,11 +250,13 @@
 
 /* Shared step layout */
 .ob-heading {
-  max-width: 660px;
-  margin-bottom: 28px;
+  max-width: 640px;
+  margin-bottom: 32px;
 }
 .ob-heading p {
   font-size: 16px;
+  line-height: 1.6;
+  color: var(--muted);
 }
 .ob-nav {
   display: flex;
@@ -235,15 +288,16 @@
 .ob-panel {
   border: 1px solid var(--line);
   border-radius: 14px;
-  padding: 24px;
+  padding: 24px 26px;
+  background: var(--bg);
   display: grid;
-  gap: 14px;
+  gap: 16px;
   align-content: start;
 }
 .ob-split {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 18px;
+  grid-template-columns: 1fr;
+  gap: 24px;
   align-items: start;
 }
 .ob-icon {
@@ -359,11 +413,19 @@
   font-size: 14px;
   font-weight: 560;
 }
-.ob input:not([type="checkbox"]),
+.ob input:not([type="checkbox"]):not([type="radio"]),
 .ob select {
   border-color: #dcdcdc;
   border-radius: 9px;
   padding: 11px 13px;
+  font-size: 15px;
+  background: var(--bg);
+}
+.ob input[type="radio"] {
+  accent-color: var(--ink);
+  width: 16px;
+  height: 16px;
+  flex: none;
 }
 .ob input:focus-visible {
   outline: 2px solid var(--blue);
@@ -385,7 +447,9 @@
 .ob-consent {
   border: 1px solid var(--line);
   border-radius: 14px;
-  margin-bottom: 18px;
+  padding: 22px 24px;
+  background: var(--bg);
+  margin-bottom: 24px;
 }
 .ob-consent ul {
   list-style: none;
@@ -429,14 +493,15 @@
 }
 .ob-sources {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 1fr;
   gap: 16px;
   align-items: stretch;
 }
 .ob-source {
   border: 1px solid var(--line);
   border-radius: 14px;
-  padding: 20px;
+  padding: 22px 24px;
+  background: var(--bg);
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -453,13 +518,14 @@
 }
 .ob-source small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
 }
 .ob-source dl {
   margin: 0;
   display: grid;
-  gap: 2px;
-  font-size: 13px;
+  gap: 4px;
+  font-size: 14px;
+  line-height: 1.55;
 }
 .ob-source dt {
   font-weight: 560;
@@ -825,15 +891,15 @@
 /* GSTIN lookup & provenance tags */
 .ob-lookup {
   border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 14px 16px;
-  margin-bottom: 20px;
-  background: var(--softer, var(--bg));
+  border-radius: 14px;
+  padding: 18px 20px;
+  margin-bottom: 28px;
+  background: var(--bg);
 }
 .ob-lookup-row {
   display: flex;
   align-items: flex-end;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 .ob-lookup-input {
@@ -843,13 +909,14 @@
   gap: 6px;
 }
 .ob-lookup-input label {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 550;
+  color: var(--fg);
 }
 .ob-lookup-msg {
   margin: 10px 0 0;
-  font-size: 12px;
+  font-size: 13.5px;
+  line-height: 1.5;
 }
 .ob-label-main {
   display: inline-flex;
@@ -873,31 +940,33 @@
 
 /* Reusable UploadRow */
 .ob-uploads {
-  margin-top: 24px;
-  padding-top: 20px;
+  margin-top: 32px;
+  padding-top: 24px;
   border-top: 1px solid var(--line);
 }
 .ob-uploads h2 {
-  margin: 0 0 4px;
+  margin: 0 0 6px;
 }
 .ob-section-lead {
-  margin: 0 0 12px;
-  font-size: 13px;
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.55;
   color: var(--muted);
 }
 .ob-upload-list {
   display: flex;
   flex-direction: column;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 12px;
   overflow: hidden;
+  background: var(--bg);
 }
 .ob-upload-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 12px 14px;
+  padding: 16px 18px;
   border-top: 1px solid var(--line);
   background: var(--bg);
 }
@@ -912,12 +981,13 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: 500;
-  font-size: 13px;
+  font-weight: 560;
+  font-size: 14.5px;
 }
 .ob-upload-hint {
-  margin: 2px 0 0;
-  font-size: 12px;
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  line-height: 1.5;
   color: var(--muted);
 }
 .ob-upload-err {
@@ -976,28 +1046,31 @@
 .ob-consent-item {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: 12px;
+  padding: 14px 16px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--bg);
   cursor: pointer;
 }
 .ob-consent-item input {
   margin-top: 3px;
+  width: 17px;
+  height: 17px;
+  accent-color: var(--ink);
   flex: none;
 }
 .ob-consent-title {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: 14.5px;
 }
 .ob-consent-item p {
-  margin: 4px 0 0;
-  font-size: 12px;
+  margin: 6px 0 0;
+  font-size: 13.5px;
   color: var(--muted);
-  line-height: 1.45;
+  line-height: 1.55;
 }
 .ob-consent-item p span {
   color: var(--fg);
@@ -1035,9 +1108,9 @@
 .ob-radio {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--muted);
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--fg);
   cursor: pointer;
 }
 .ob-person-tags {
